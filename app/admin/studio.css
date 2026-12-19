@@ -1,0 +1,622 @@
+.studio {
+  --edInk: #39263d;
+  --edText: #75667a;
+  --edTrim: #eadfe2;
+  --edPink: #bd4269;
+  --edPale: #fce5e7;
+  color: var(--edInk);
+  background: #fbf6f4;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  font-family: Nunito, Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.sideY {
+  background: linear-gradient(160deg, #402847, #2a1c35 70%);
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  color: #fff5ec;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 26px 17px;
+  overflow: auto;
+}
+.sideY .brand {
+  margin-block: 4px 10px;
+}
+.sideY .brand .logo {
+  width: 150px;
+}
+.sideY .brand .sprite {
+  width: 28px;
+}
+.identity {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  margin-bottom: 4px;
+  border-block: 1px solid #ffffff1f;
+  overflow-wrap: anywhere;
+}
+.identity span {
+  display: block;
+  color: #d6bdcc;
+  font-size: 14px;
+}
+.identity .sprite {
+  width: 40px;
+  flex: none;
+}
+.sideY nav,
+.footY {
+  display: grid;
+  gap: 5px;
+}
+.sideY nav button,
+.footY a,
+.footY button,
+.edActions,
+.edLine,
+.edBar,
+.edUpload,
+.edDark,
+.edOutline,
+.edPink,
+.edActions button,
+.edStack h3,
+.checkY,
+.edNote {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sideY nav button,
+.footY a,
+.footY button {
+  gap: 13px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #f1e6f4;
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.sideY nav button.active {
+  color: #48223c;
+  background: #ffbfca;
+  font-weight: 700;
+}
+.sideY nav button:not(.active):hover,
+.footY a:hover {
+  background: #543853;
+}
+.footY {
+  margin-top: auto;
+  border-top: 1px solid #ffffff24;
+  padding-top: 10px;
+}
+.studio svg:not(.logo, .sprite) {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.studioBody {
+  min-width: 0;
+}
+.edBar,
+.edHeading,
+.edLine {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.edBar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: #fffdfbf5;
+  border-bottom: 1px solid var(--edTrim);
+  padding: 18px clamp(16px, 3.5vw, 66px);
+  backdrop-filter: blur(10px);
+}
+.edBar b {
+  font-size: 16px;
+}
+.edBar small,
+.edHeading small,
+.footnote,
+.edStack p {
+  color: var(--edText);
+  font-size: 14px;
+}
+.edActions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.edOutline,
+.edDark,
+.edPink,
+.edUpload,
+.edActions button {
+  border-radius: 10px;
+  padding: 9px 14px;
+  min-height: 41px;
+  font-weight: bold;
+  font-size: 15px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  justify-content: center;
+  cursor: pointer;
+}
+.edOutline {
+  color: var(--edInk);
+  border: 1px solid #decfd6;
+  background: #fff;
+}
+.edPink {
+  color: white;
+  background: var(--edPink);
+}
+.edDark {
+  background: #412841;
+  color: #fff;
+}
+.edUpload {
+  position: relative;
+  overflow: hidden;
+  color: #a62a54;
+  border: 1px dashed #d992a3;
+  background: #fff5f6;
+}
+.edUpload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.edActions button:not(:disabled):hover,
+.edOutline:hover,
+.edUpload:hover,
+.edDark:hover {
+  filter: brightness(0.94);
+}
+.edActions .remove {
+  color: #a92f47;
+  background: #ffeef1;
+}
+.edNote {
+  position: sticky;
+  top: 84px;
+  background: #ffe9cd;
+  border: 1px solid #f5d2a7;
+  color: #6d3923;
+  z-index: 7;
+  padding: 11px 24px;
+}
+.edContent {
+  max-width: 1430px;
+  margin: auto;
+  padding: 28px clamp(16px, 3.5vw, 66px);
+}
+.edHeading {
+  margin-bottom: 20px;
+}
+.edHeading h1 {
+  font-size: clamp(28px, 2.3vw, 42px);
+  margin: 0;
+  line-height: 1.45;
+}
+.edHeading small {
+  color: #a13559;
+  font-weight: 700;
+}
+.edContent fieldset {
+  display: grid;
+  gap: 20px;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.edContent fieldset:disabled {
+  pointer-events: none;
+  opacity: 0.75;
+}
+.edCard {
+  background: #fff;
+  border: 1px solid var(--edTrim);
+  border-radius: 19px;
+  padding: clamp(15px, 1.8vw, 27px);
+  box-shadow: 0 4px 12px #4d223405;
+  min-width: 0;
+}
+.edCard h3 {
+  font-size: 18px;
+}
+.choiceY {
+  padding: 4px;
+  background: #f6f0f0;
+  border-radius: 12px;
+  gap: 2px;
+}
+.choiceY button {
+  color: #786879;
+  min-height: 34px;
+  padding: 7px 11px;
+}
+.choiceY .chosen {
+  background: white;
+  box-shadow: 0 1px 5px #37263615;
+  color: #48223c;
+}
+.workspaceY {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 24%);
+  gap: 22px;
+  direction: ltr;
+  margin-top: 20px;
+  align-items: center;
+}
+.workspaceY > .edStack {
+  direction: rtl;
+}
+.stageWrap {
+  overflow: hidden;
+  border-radius: 13px;
+  background: repeating-conic-gradient(#f7eff2 0% 25%, #fdf8fa 0% 50%) 50% / 24px 24px;
+  display: grid;
+  place-items: center;
+}
+.stageY {
+  aspect-ratio: 16/9;
+  width: 100%;
+  position: relative;
+}
+.stageY.narrow {
+  width: min(315px, 100%);
+  aspect-ratio: 910/1728;
+}
+.stageY > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.stageY button {
+  position: absolute;
+  translate: -50% -50%;
+  width: clamp(23px, 2.35vw, 35px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  background: #fff4df;
+  color: #4d2438;
+  box-shadow:
+    0 1px 0 2px #572947,
+    0 2px 10px #240d2f88;
+  cursor: grab;
+  touch-action: none;
+  font-size: 14px;
+}
+.stageY button.chosen {
+  background: #cc3866;
+  color: white;
+  outline: 3px solid #fff;
+  z-index: 1;
+  box-shadow: 0 0 0 7px #e74575a1;
+}
+.stageY button:active {
+  cursor: grabbing;
+}
+.edStack,
+.edField {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.edField {
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.studio .edField input:not([type='range']),
+.studio .edField textarea,
+.studio .edField select,
+.studio input[type='search'] {
+  font-size: 16px;
+  font-weight: 400;
+  background: #fcfafa;
+  border: 1px solid #ddcdd3;
+  border-radius: 10px;
+  color: #342036;
+  line-height: 1.5;
+  min-width: 0;
+  max-width: 100%;
+  padding: 11px;
+}
+.edField input[type='range'] {
+  width: 100%;
+  cursor: pointer;
+}
+.checkY {
+  font-size: 15px;
+}
+.checkY input {
+  width: 18px;
+  height: 18px;
+}
+.itemList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.editorCols,
+.accountGrid {
+  display: grid;
+  grid-template-columns: minmax(245px, 33%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.accountGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.accountGrid .sprite {
+  width: 60px;
+}
+.scrollList {
+  overflow: auto;
+  max-height: 55dvh;
+  display: grid;
+  gap: 5px;
+  scrollbar-width: thin;
+}
+.scrollList button {
+  display: flex;
+  align-items: center;
+  padding: 9px;
+  border-radius: 11px;
+  gap: 12px;
+  min-width: 0;
+  text-align: start;
+  overflow: hidden;
+  font-weight: 400;
+}
+.scrollList button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scrollList button img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 7px;
+  flex: none;
+}
+.scrollList button:hover {
+  background: #fbf4f5;
+}
+.scrollList .active {
+  background: #fbe5e9;
+  color: #862343;
+  font-weight: bold;
+}
+.mediaY {
+  object-fit: contain;
+  max-height: 34dvh;
+  width: 100%;
+  border-radius: 12px;
+  background: #271c2a;
+}
+.edCard audio {
+  width: 100%;
+}
+.footnote {
+  margin-block: 18px;
+}
+.studio .edCard .mapUI {
+  max-width: 740px;
+  margin: auto;
+}
+.studio .mapUI .map {
+  height: 345px;
+}
+@media (max-width: 1120px) {
+  .studio {
+    grid-template-columns: 208px minmax(0, 1fr);
+  }
+  .sideY {
+    padding-inline: 10px;
+  }
+  .sideY .brand .logo {
+    width: 136px;
+  }
+  .workspaceY {
+    grid-template-columns: 1fr;
+  }
+  .workspaceY > .edStack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .edContent,
+  .edBar {
+    padding-inline: 20px;
+  }
+  .edActions {
+    gap: 6px;
+  }
+}
+@media (max-width: 860px) {
+  .studio {
+    display: block;
+  }
+  .sideY {
+    height: auto;
+    padding: 14px 12px 10px;
+    gap: 12px;
+  }
+  .sideY nav {
+    display: flex;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .sideY nav button {
+    padding: 9px 13px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .sideY .brand {
+    margin: 0;
+    align-self: flex-end;
+  }
+  .sideY .brand .logo {
+    width: 130px;
+  }
+  .identity,
+  .footY a {
+    display: none;
+  }
+  .footY {
+    position: absolute;
+    right: 15px;
+    top: 7px;
+    border: 0;
+    padding: 0;
+  }
+  .edBar {
+    padding: 10px 14px;
+    gap: 9px;
+  }
+  .edBar small {
+    font-size: 13px;
+  }
+  .edContent {
+    padding: 18px 14px;
+  }
+  .edNote {
+    top: 94px;
+  }
+  .edHeading {
+    margin-bottom: 13px;
+  }
+  .edHeading .edOutline,
+  .edActions button,
+  .edUpload {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  .edHeading small {
+    display: none;
+  }
+  .studio .edActions button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .edActions button {
+    min-height: 36px;
+  }
+  .edLine {
+    gap: 8px;
+  }
+}
+@media (max-width: 640px) {
+  .edBar > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .edBar .edActions {
+    width: 100%;
+  }
+  .edBar button {
+    flex: 1;
+  }
+  .edBar b {
+    font-size: 14px;
+  }
+  .edHeading h1 {
+    font-size: 23px;
+  }
+  .edBar .edActions button {
+    gap: 5px;
+    padding: 7px 6px;
+  }
+  .edHeading .edActions {
+    gap: 2px;
+  }
+  .edHeading .edActions button {
+    padding-inline: 4px;
+  }
+  .edHeading .edOutline {
+    font-size: 13px;
+  }
+  .edCard {
+    padding: 14px;
+  }
+  .workspaceY > .edStack,
+  .editorCols,
+  .accountGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspaceY > .edStack {
+    gap: 10px;
+  }
+  .edStack {
+    gap: 12px;
+  }
+  .scrollList {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .scrollList button {
+    min-width: 122px;
+    max-width: 186px;
+    flex-shrink: 0;
+  }
+  .itemList {
+    gap: 9px;
+  }
+  .editorCols {
+    gap: 10px;
+  }
+  .edField {
+    font-size: 14px;
+  }
+  .edNote {
+    top: 95px;
+  }
+  .stageY button {
+    width: 19px;
+    font-size: 12px;
+  }
+  .stageY.narrow button {
+    width: 24px;
+  }
+  .choiceY button {
+    padding: 6px 8px;
+  }
+  .edLine .edUpload {
+    padding: 6px 8px;
+  }
+  .edActions {
+    gap: 5px;
+  }
+  .studio .mapUI .map {
+    height: 240px;
+  }
+}
