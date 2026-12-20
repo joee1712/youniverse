@@ -139,9 +139,9 @@ export function Sprite({ name }: { name: string }) {
         ? camera
         : name === 'map'
           ? mapArt
-          : name === 'Youssey'
+          : name === 'Youssef'
             ? face
-            : name === 'Noney'
+            : name === 'maloka'
               ? girl
               : heart
   return (
