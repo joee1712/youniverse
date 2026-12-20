@@ -1,9 +1,13 @@
+import { presence, intent, mark, change, snapshot, type Extended } from '../../../server/together'
 import { z } from 'zod'
 import { guard, checkOrigin, commit, handle, read, reply } from '../../../server/store'
 const command = z.object({
-  profile: z.enum(['Youssey', 'Noney']),
+  profile: z.enum(['Youssef', 'Maloka']),
   action: z.enum([
     'visit',
+    'depart',
+    'together',
+    'hug',
     'poll',
     'pulse',
     'release',
@@ -14,6 +18,8 @@ const command = z.object({
     'save',
     'delete',
   ]),
+  presence: presence.optional(),
+  event: intent.optional(),
   note: z.string().trim().max(300).default(''),
   id: z.number().int().optional(),
   memory: z
@@ -34,7 +40,11 @@ export async function POST(req: Request) {
     const parsed = command.safeParse(await req.json())
     if (!parsed.success) return reply({ error: 'Check details' }, 400)
     const { profile, action, note, id, memory } = parsed.data
-    if (role !== 'local' && profile !== (role === 'admin' ? 'Youssey' : 'Noney')) return reply({}, 403)
+    if (role !== 'local' && profile !== (role === 'admin' ? 'Youssef' : 'Maloka')) return reply({}, 403)
+    const beat = parsed.data.presence
+    const commandEvent = parsed.data.event
+    if ((action === 'together' && !commandEvent) || (action === 'depart' && (!beat || beat.active)))
+      return reply({}, 400)
     for (let i = 0; i < 6; i++) {
       const { doc, rev } = await read('activity')
       const { places = [], posts = [], users = [] } = doc,
@@ -52,17 +62,20 @@ export async function POST(req: Request) {
         if (await commit('activity', rev, doc)) return reply({ places: doc.places })
         continue
       }
+      const extra = doc as typeof doc & Extended
       if (action !== 'poll') {
+        if (beat && (action === 'visit' || action === 'depart')) mark(extra, profile, beat, now)
+        if (commandEvent && action === 'together') change(extra, profile, commandEvent, now)
         const self = users.find((p) => p.profile === profile) ?? { profile, seen: now, pulse: 0, linked: 0 }
         if (!users.includes(self)) users.push(self)
-        self.seen = now
+        if (action !== 'depart') self.seen = now
         if (action === 'pulse') {
           self.pulse = now
           if (users.length === 2 && users.every((p) => now - p.pulse < 4200) && now - self.linked > 7000)
             users.forEach((p) => (p.linked = now))
         }
         if (action === 'release') self.pulse = 0
-        if (action === 'letter' || action === 'bouquet')
+        if (action === 'letter' || action === 'bouquet' || action === 'hug')
           posts.unshift({
             id: Math.max(now, (posts[0]?.id || 0) + 1),
             sent: now,
@@ -75,7 +88,7 @@ export async function POST(req: Request) {
           for (const p of posts) if (!p.opened && p.sender !== profile && p.id <= (id || 0)) p.opened = now
         if (!(await commit('activity', rev, { ...doc, users, posts }))) continue
       }
-      return reply({ now, users, posts: posts.slice(0, 40) })
+      return reply({ now, users, posts: posts.slice(0, 40), life: snapshot(extra, profile, now) })
     }
     return reply({ error: 'Try again' }, 409)
   } catch (e) {

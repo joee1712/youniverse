@@ -24,7 +24,9 @@ import { MemoryMap } from './map'
 
 import { Model } from './model'
 import type { World } from './world'
-import { Gift } from 'lucide-react'
+import { Gift, Compass } from 'lucide-react'
+import Together from './together'
+import type { Page as TogetherPage } from './together/model'
 const time = (date: number) =>
   new Date(date).toLocaleString('en-GB', {
     month: 'short',
@@ -89,6 +91,7 @@ export default function Room({
   preview: boolean
 }) {
   const { room, city, scenes } = world
+  const [activity, explore] = useState<TogetherPage | null>(null)
   const [gifts, setGifts] = useState(world.gifts)
   useEffect(() => {
     if (preview) return
@@ -107,8 +110,7 @@ export default function Room({
     return () => clearInterval(timer)
   }, [preview])
   const nick = (key: string) =>
-  world.names[profiles.indexOf(key)] ||
-  (key === profiles[0] ? 'Player 1' : 'Player 2')
+    world.names[profiles.indexOf(key)] || (key === profiles[0] ? 'Player 1' : 'Player 2')
   const fixed = role === 'partner' ? profiles[1] : profiles[0]
   const sandbox = role === 'local' || preview
   const [openedGift, chooseGift] = useState(0)
@@ -185,7 +187,14 @@ export default function Room({
           const letter = next.posts.find((p) => p.sender !== profile && !p.opened)
           if (letter && world.notify[profiles.indexOf(profile)] && letter.id > lastSeen.current) {
             lastSeen.current = letter.id
-            tell(nick(letter.sender) + (letter.kind === 'letter' ? ' misses you!' : ' sent you flowers!'))
+            tell(
+              nick(letter.sender) +
+                (letter.kind === 'hug'
+                  ? ' sent you a hug!'
+                  : letter.kind === 'letter'
+                    ? ' misses you!'
+                    : ' sent you flowers!'),
+            )
             if (
               alerts &&
               document.hidden &&
@@ -199,7 +208,7 @@ export default function Room({
         }
         return true
       } catch {
-        if (liveProfile.current === profile) setError(true)
+        if (action !== 'together' && action !== 'hug' && liveProfile.current === profile) setError(true)
         return false
       }
     },
@@ -216,17 +225,8 @@ export default function Room({
     setError(false)
     sessionStorage.setItem('yh-player', profile)
     localStorage.setItem('yh-last', profile)
-    update('visit')
-    const enter = () => {
-      if (!document.hidden) update('visit')
-    }
-    document.addEventListener('visibilitychange', enter)
-    const id = setInterval(() => {
-      if (!document.hidden) update('visit')
-    }, 15000)
+    // Together sends the heartbeat with this tab’s room visibility.
     return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', enter)
       liveProfile.current = ''
     }
   }, [profile, init, update])
@@ -426,6 +426,20 @@ export default function Room({
             </button>
           ))}
         </div>
+        <Together
+          me={profile}
+          nick={nick}
+          state={data}
+          town={town}
+          init={init}
+          preview={preview}
+          quiet={quiet}
+          error={error}
+          update={update}
+          page={activity}
+          go={explore}
+          otherPanel={!!view}
+        />
         <div className="hud">
           <div className="brand">
             <div>
@@ -483,7 +497,7 @@ export default function Room({
           </button>
         )}
         <div className="controls">
-          <nav className="dock" aria-label="Our activities">
+          <nav className="dock yfive" aria-label="Our activities">
             {quick.map((key) => (
               <button key={key} onClick={() => open(key)}>
                 <Sprite name={key} />
@@ -491,9 +505,13 @@ export default function Room({
                 {key === 'sync' && online && <i className="liveDot" title={nick(other) + ' is here'} />}
               </button>
             ))}
+            <button onClick={() => explore('explore')} aria-label="Explore">
+              <Compass className="sprite ycompass" />
+              <span>Explore</span>
+            </button>
           </nav>
         </div>
-        {toast && !view && (
+        {toast && !view && !activity && (
           <button
             role="status"
             className="toast"
@@ -542,6 +560,15 @@ export default function Room({
                     </button>
                   ))}
                 </div>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setView(null)
+                    explore('closet')
+                  }}
+                >
+                  Our Wardrobe
+                </button>
                 <p>
                   {sandbox
                     ? 'Choose who you’re playing as on this device.'
@@ -609,7 +636,11 @@ export default function Room({
                     <div key={p.id} className={'post ' + (p.sender === profile ? 'outgoing' : '')}>
                       <b>
                         {p.sender === profile ? 'You' : nick(p.sender)} ·{' '}
-                        {p.kind === 'letter' ? 'I miss you ♥' : 'Flowers for you ✿'}
+                        {p.kind === 'hug'
+                          ? 'Virtual hug ♥'
+                          : p.kind === 'letter'
+                            ? 'I miss you ♥'
+                            : 'Flowers for you ✿'}
                       </b>
                       {p.note && <p dir="auto">{p.note}</p>}
                       <small>
@@ -625,6 +656,15 @@ export default function Room({
                   </button>
                   <button className="secondary" onClick={() => open('vase')}>
                     Send flowers
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      setView(null)
+                      explore('hug')
+                    }}
+                  >
+                    Virtual Hug
                   </button>
                 </div>
               </div>

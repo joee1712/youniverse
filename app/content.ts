@@ -1,4 +1,4 @@
-export const profiles = ['Youssey', 'Noney']
+export const profiles = ['Youssef', 'Maloka']
 export const labels = {
   camera: 'Photo Booth',
   miss: 'I Miss You',
