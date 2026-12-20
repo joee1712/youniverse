@@ -1,8 +1,11 @@
+import { after } from 'next/server'
+import { profiles } from '../../content'
+import { notifyPartner } from '../../../server/push'
 import { presence, intent, mark, change, snapshot, type Extended } from '../../../server/together'
 import { z } from 'zod'
 import { guard, checkOrigin, commit, handle, read, reply } from '../../../server/store'
 const command = z.object({
-  profile: z.enum(['Youssef', 'Maloka']),
+  profile: z.enum([profiles[0], profiles[1]]),
   action: z.enum([
     'visit',
     'depart',
@@ -40,7 +43,7 @@ export async function POST(req: Request) {
     const parsed = command.safeParse(await req.json())
     if (!parsed.success) return reply({ error: 'Check details' }, 400)
     const { profile, action, note, id, memory } = parsed.data
-    if (role !== 'local' && profile !== (role === 'admin' ? 'Youssef' : 'Maloka')) return reply({}, 403)
+    if (role !== 'local' && profile !== (role === 'admin' ? profiles[0] : profiles[1])) return reply({}, 403)
     const beat = parsed.data.presence
     const commandEvent = parsed.data.event
     if ((action === 'together' && !commandEvent) || (action === 'depart' && (!beat || beat.active)))
@@ -87,6 +90,15 @@ export async function POST(req: Request) {
         if (action === 'read')
           for (const p of posts) if (!p.opened && p.sender !== profile && p.id <= (id || 0)) p.opened = now
         if (!(await commit('activity', rev, { ...doc, users, posts }))) continue
+        if (role !== 'local' && (action === 'letter' || action === 'hug' || action === 'bouquet')) {
+          after(async () => {
+            try {
+              await notifyPartner(role, action)
+            } catch {
+              console.warn('Push unavailable. The message was saved.')
+            }
+          })
+        }
       }
       return reply({ now, users, posts: posts.slice(0, 40), life: snapshot(extra, profile, now) })
     }

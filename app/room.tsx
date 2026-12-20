@@ -26,6 +26,7 @@ import { Model } from './model'
 import type { World } from './world'
 import { Gift, Compass } from 'lucide-react'
 import Together from './together'
+import { MobileSettings, useMobileRoom } from './mobile'
 import type { Page as TogetherPage } from './together/model'
 const time = (date: number) =>
   new Date(date).toLocaleString('en-GB', {
@@ -119,8 +120,6 @@ export default function Room({
     [view, setView] = useState<View | null>(null),
     [profile, setProfile] = useState(fixed),
     [init, setInit] = useState(false)
-  const [alerts, enableAlerts] = useState(false),
-    [alertsPossible, showAlerts] = useState(false)
   const [data, setData] = useState(initial),
     [error, setError] = useState(false),
     [holding, hold] = useState(false),
@@ -159,10 +158,6 @@ export default function Room({
     toastTimer.current = window.setTimeout(() => say(''), 3400)
   }, [])
   useEffect(() => {
-    if ('Notification' in window) {
-      showAlerts(true)
-      enableAlerts(Notification.permission === 'granted' && localStorage.getItem('yh-alerts') === 'yes')
-    }
     const first = sessionStorage.getItem('yh-player') || localStorage.getItem('yh-last') || profiles[0]
     setProfile(sandbox && profiles.includes(first) ? first : fixed)
     hint(localStorage.getItem('yh-hint') !== 'off')
@@ -196,15 +191,6 @@ export default function Room({
                     ? ' misses you!'
                     : ' sent you flowers!'),
             )
-            if (
-              alerts &&
-              document.hidden &&
-              'Notification' in window &&
-              Notification.permission === 'granted'
-            )
-              try {
-                new Notification('Youniverse', { body: 'You have a new note in your mailbox.' })
-              } catch {}
           }
         }
         return true
@@ -213,7 +199,7 @@ export default function Room({
         return false
       }
     },
-    [profile, tell, alerts],
+    [profile, tell],
   )
   useEffect(() => {
     if (!init || preview) return
@@ -235,7 +221,7 @@ export default function Room({
     if (!init || preview) return
     const id = setInterval(
       () => {
-        if (view === 'sync' || !document.hidden || alerts) update('poll')
+        if (view === 'sync' || !document.hidden) update('poll')
       },
       view === 'sync' ? 1000 : 5200,
     )
@@ -303,11 +289,11 @@ export default function Room({
       return
     }
     if (id === 'cat') {
-    purr((n) => n + 1)
-    const sound = (meow.current ??= new Audio('/meow.mp3'))
-    sound.currentTime = 0
-    sound.play().catch(() => say('Could not play the meow.'))
-    return
+      purr((n) => n + 1)
+      const sound = (meow.current ??= new Audio('/meow.mp3'))
+      sound.currentTime = 0
+      sound.play().catch(() => tell('Could not play the meow.'))
+      return
     }
     fromOS.current = view === 'os'
     setView(id)
@@ -329,21 +315,12 @@ export default function Room({
     setView(null)
     say('')
   }
-  async function toggleAlerts() {
-    if (alerts) {
-      enableAlerts(false)
-      localStorage.setItem('yh-alerts', 'no')
-      return
-    }
-    try {
-      if ((await Notification.requestPermission()) === 'granted') {
-        localStorage.setItem('yh-alerts', 'yes')
-        enableAlerts(true)
-        return
-      }
-    } catch {}
-    showAlerts(false)
-  }
+  const openMail = useCallback(() => {
+    explore(null)
+    fromOS.current = false
+    setView('inbox')
+  }, [])
+  useMobileRoom(role, preview, openMail)
   async function fit() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -734,6 +711,7 @@ export default function Room({
             )}
             {view === 'settings' && (
               <div className="stack settingsBox">
+                {!preview && <MobileSettings role={role} allowed={world.notify[profiles.indexOf(profile)]} />}
                 <div className="row">
                   <button className="secondary" onClick={() => open('os')}>
                     <Monitor size={18} />
@@ -754,12 +732,6 @@ export default function Room({
                   <form action="/api/signout" method="post">
                     <button className="under">Sign out</button>
                   </form>
-                )}
-                {alertsPossible && (
-                  <label>
-                    Message alerts while the site is open
-                    <input type="checkbox" checked={alerts} onChange={toggleAlerts} />
-                  </label>
                 )}
                 <label>
                   Show sparkles on objects
