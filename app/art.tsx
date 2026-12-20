@@ -1,3 +1,4 @@
+import { profiles } from './content'
 const heart = [
   '..####..####..',
   '.#pppp##pppp#.',
@@ -139,9 +140,9 @@ export function Sprite({ name }: { name: string }) {
         ? camera
         : name === 'map'
           ? mapArt
-          : name === 'Youssef'
+          : name === profiles[0]
             ? face
-            : name === 'maloka'
+            : name === profiles[1]
               ? girl
               : heart
   return (
