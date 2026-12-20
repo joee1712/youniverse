@@ -52,7 +52,7 @@ const schema = z.object({
       }),
     )
     .max(100),
-  names: z.array(text.max(22)).length(2),
+  names: z.array(z.string().trim().max(22)).length(2),
   notify: z.array(z.boolean()).length(2),
   paused: z.boolean(),
   roomName: text.max(40),
