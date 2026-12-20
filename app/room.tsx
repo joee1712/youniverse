@@ -135,6 +135,7 @@ export default function Room({
     [vol, volume] = useState(0.48),
     [songOk, allow] = useState(true),
     [fullscreen, full] = useState(false)
+  const meow = useRef<HTMLAudioElement | null>(null)
   const audio = useRef<HTMLAudioElement>(null),
     releaseTimer = useRef(0),
     toastTimer = useRef(0),
@@ -302,8 +303,11 @@ export default function Room({
       return
     }
     if (id === 'cat') {
-      purr((n) => n + 1)
-      return
+    purr((n) => n + 1)
+    const sound = (meow.current ??= new Audio('/meow.mp3'))
+    sound.currentTime = 0
+    sound.play().catch(() => say('Could not play the meow.'))
+    return
     }
     fromOS.current = view === 'os'
     setView(id)
