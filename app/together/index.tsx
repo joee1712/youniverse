@@ -20,6 +20,7 @@ import { Pixel } from './pixels'
 import { Notes, Closet, Cafe, Garden, Observatory, paper, type Info } from './activities'
 import { pages, titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
+import { OurTime, ClockLink } from './counter'
 
 const icons: LucideIcon[] = [CloudSun, StickyNote, Shirt, HeartHandshake, Coffee, Flower2, Telescope]
 type Props = {
@@ -236,6 +237,7 @@ export default function Together({
   }
   const info = { data, me, nick, act }
   const stickers = data.notes.slice(0, 3)
+  const localPanel = page === 'time' || page === 'explore' || page === 'light'
   const menu = (
     <div className="ytiles">
       {pages.slice(1).map((k, i) => {
@@ -324,18 +326,23 @@ export default function Together({
               {failure}
             </p>
           )}
-          {preview && page !== 'explore' && page !== 'light' && (
+          {preview && !localPanel && (
             <small>Preview only · open the room to play together.</small>
           )}
-          {!state.life && !preview && page !== 'light' && page !== 'explore' && (
+          {!state.life && !preview && !localPanel && (
             <small>{error ? 'Offline. Reconnecting…' : 'Connecting…'}</small>
           )}
           <fieldset
-            disabled={busy || ((preview || !state.life) && page !== 'explore' && page !== 'light')}
+            disabled={busy || ((preview || !state.life) && !localPanel)}
             className="yfield"
           >
             {page === 'explore' ? (
-              menu
+              <>
+                <ClockLink open={() => go('time')} />
+                {menu}
+              </>
+            ) : page === 'time' ? (
+              <OurTime />
             ) : page === 'light' ? (
               mood.panel
             ) : page === 'notes' ? (

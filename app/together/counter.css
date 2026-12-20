@@ -1,0 +1,93 @@
+.ot-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 2px solid #5c3249;
+  border-radius: 14px;
+  padding: 6px 12px;
+  margin: 0 0 12px;
+  background: linear-gradient(105deg, #ffc1c9, #ffe4ce);
+  color: #502141;
+  box-shadow: 0 3px #603650, inset 0 2px #fff2da;
+  text-align: left;
+  line-height: 1.25;
+  font-size: 17px;
+}
+.ot-link:hover { filter: brightness(1.045); }
+.ot-link small { font-size: 13px; color: #843953; display: block; }
+.ot-link > svg { margin-left: auto; }
+.ot-cats { display: block; position: relative; width: 88px; flex: none; }
+.ot-cats > svg:first-child { display: block; width: 100%; height: auto; overflow: visible; }
+.ot-cats .sprite { position: absolute; width: 16%; left: 42%; top: 0; }
+.ot-clock { margin: -18px; background: #fff1df; color: #46233e; }
+.modal.y-time { width: min(92vw, 734px); }
+.y-time .body { padding: 18px; }
+.ot-scene {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 20px 10px 27px;
+  background: radial-gradient(ellipse at 50% 68%, #ffe6ca, transparent 64%),
+    linear-gradient(#f7afc3, #ffd0c4 72%, #ffddc5);
+}
+.ot-scene::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background: radial-gradient(circle at center bottom,#fff1df 10px,transparent 10.7px) center bottom / 20px 12px repeat-x;
+}
+.ot-scene .ot-cats { width: clamp(158px, 39vw, 212px); margin: 0 auto 6px; }
+.ot-constellation { position: absolute; inset: 0; z-index: -1; color: #fffbe8; }
+.ot-constellation span { position: absolute; font-size: 22px; line-height: 1; text-shadow: 0 2px #f29ca2; }
+.ot-constellation span:nth-child(1) { top: 16%; left: 19%; }
+.ot-constellation span:nth-child(2) { top: 38%; left: 9%; transform: rotate(-18deg); color: #ed8197; }
+.ot-constellation span:nth-child(3) { top: 54%; left: 23%; font-size: 15px; }
+.ot-constellation span:nth-child(4) { top: 43%; right: 12%; }
+.ot-constellation span:nth-child(5) { top: 18%; right: 22%; transform: rotate(15deg); color: #ed8197; }
+.ot-constellation span:nth-child(6) { top: 10%; right: 8%; font-size: 16px; }
+.ot-scene h3 { font-size: clamp(20px,5.8vw,28px); line-height: 1.28; overflow-wrap: anywhere; }
+.ot-scene i { color: #be3661; font-size: .75em; vertical-align: middle; font-style: normal; margin: 0 .14em; }
+.ot-scene time { display: block; font-size: 14px; font-weight: 700; color: #75334e; margin-top: 3px; }
+.ot-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; padding: 17px 20px 0; }
+.ot-tile {
+  padding: 10px 0 7px;
+  border-radius: 13px;
+  border: 2px solid #603350;
+  background: linear-gradient(#fffdf1 59%,#ffe1d1 59%);
+  box-shadow: 0 3px #71394f, inset 0 2px #fff, inset 0 -3px #ffc3b0;
+  font-weight: 700;
+}
+.ot-tile strong { display: block; font-size: 33px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ot-tile span { display: block; margin-top: 8px; font-size: 13px; color: #78344e; }
+.ot-tile:last-child { background: linear-gradient(#fff5f4 59%,#ffc6d0 59%); color: #b13259; }
+.ot-total { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 22px 5px 19px; font-size: 16px; font-weight: 700; }
+.ot-total .sprite { width: 16px; height: auto; }
+@media (max-width: 710px) {
+  .modal.y-time { width: min(94vw, 445px); }
+  .ot-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 9px; padding: 13px 15px 0; }
+  .ot-tile strong { font-size: 29px; }
+}
+@media (max-height: 640px), (max-width: 350px) {
+  .ot-scene { padding: 12px 8px 20px; }
+  .ot-scene .ot-cats { width: 134px; }
+  .ot-grid { padding: 9px 12px 0; gap: 10px 7px; }
+  .ot-tile { padding: 6px 0; }
+  .ot-tile strong { font-size: 25px; }
+  .ot-tile span { margin-top: 6px; font-size: 12px; }
+  .ot-total { padding: 15px 0 12px; font-size: 14px; }
+  .ot-link { gap: 5px; padding: 5px 7px; }
+  .ot-link .ot-cats { width: 72px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ot-cats .sprite { animation: ot-pulse 1.7s infinite ease-in-out; }
+  .ot-tail, .ot-eyes { transform-box: fill-box; }
+  .ot-tail { transform-origin: right bottom; animation: ot-swish 3.2s infinite ease-in-out; }
+  .ot-eyes { transform-origin: center; animation: ot-blink 4.2s infinite; }
+  .ot-cats svg > g:last-child .ot-eyes { animation-delay: -1.3s; }
+  .ot-cats svg > g:last-child .ot-tail { animation-delay: -1.7s; }
+}
+@keyframes ot-pulse { 50% { transform: translateY(-12%) scale(1.12); } }
+@keyframes ot-swish { 50% { transform: rotate(21deg); } }
+@keyframes ot-blink { 0%, 91%, 97%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.2); } }

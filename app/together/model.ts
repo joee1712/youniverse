@@ -48,7 +48,7 @@ export const basicLook = (i: number): Look => ({
 export const drinks = ['Latte', 'Tea', 'Cocoa', 'Lemonade', 'Espresso']
 export const seeds = ['Tulip', 'Daisy', 'Sunflower']
 export const pages = ['explore', 'light', 'notes', 'closet', 'hug', 'cafe', 'garden', 'sky'] as const
-export type Page = (typeof pages)[number]
+export type Page = (typeof pages)[number] | 'time'
 export const titles: Record<Page, string> = {
   explore: 'Our little world',
   light: 'Room mood',
@@ -58,6 +58,7 @@ export const titles: Record<Page, string> = {
   cafe: 'Our Café',
   garden: 'Our Garden',
   sky: 'Observatory',
+  time: 'Our Time',
 }
 export type Intent = { kind: string; [key: string]: unknown }
 export const roomTTL = 18000
