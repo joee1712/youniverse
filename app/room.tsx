@@ -106,7 +106,9 @@ export default function Room({
     }, 60000)
     return () => clearInterval(timer)
   }, [preview])
-  const nick = (key: string) => world.names[profiles.indexOf(key)] || key
+  const nick = (key: string) =>
+  world.names[profiles.indexOf(key)] ||
+  (key === profiles[0] ? 'Player 1' : 'Player 2')
   const fixed = role === 'partner' ? profiles[1] : profiles[0]
   const sandbox = role === 'local' || preview
   const [openedGift, chooseGift] = useState(0)
