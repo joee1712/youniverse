@@ -1,0 +1,173 @@
+/* Every prop belongs to the picture. No badges or panels remain above the scene. */
+.shell.illustrated .land,
+.shell.illustrated .yland {
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.illustrated .land {
+  isolation: isolate;
+}
+.illustrated .hud,
+.illustrated .controls {
+  z-index: 4;
+}
+.illustrated .spot {
+  min-width: 0;
+  min-height: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.illustrated .spot .tip {
+  bottom: auto;
+  top: 50%;
+  translate: -50% -50%;
+  background: #361933eb;
+  color: #ffe9ca;
+  border: 1px solid #f5ae8e;
+  box-shadow: 0 3px 5px #240d2652;
+}
+.illustrated .spot.town .tip {
+  translate: 0 -50%;
+}
+.illustrated .spot:is(.miss, .map, .os, .easel, .movie) .tip {
+  left: auto;
+  right: 0;
+  translate: 0 -50%;
+}
+.illustrated .spot:is(:hover, :focus-visible) {
+  background: radial-gradient(ellipse, #ffe3a924, transparent 74%);
+}
+.illustrated .spot:active {
+  background: radial-gradient(ellipse, #ffe3a982, transparent 75%);
+}
+.illustrated .beacon {
+  top: 22%;
+}
+.illustrated .beacon svg {
+  width: clamp(17px, 1.6vw, 28px);
+}
+.illustrated .spot.subtle:not(:focus-visible) .beacon {
+  opacity: 0;
+}
+.illustrated .ywindow {
+  left: 43.1%;
+  top: 12.1%;
+  width: 22%;
+  height: 33.5%;
+}
+.illustrated .ywindow .ydaySun {
+  display: block;
+  left: 67.2%;
+  top: 14.5%;
+  width: 15.4%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.illustrated .ylights {
+  background:
+    radial-gradient(circle at 25% 53%, #ffbb692b, transparent 10%),
+    radial-gradient(circle at 76% 37%, #ffbd6b38, transparent 11%);
+}
+.illustrated .yguest {
+  top: 80%;
+  width: clamp(37px, min(8vw, 11.5dvh), 125px);
+}
+.illustrated .yguest.seat0 {
+  left: 44%;
+}
+.illustrated .yguest.seat1 {
+  left: 56%;
+}
+.illustrated .controls {
+  bottom: max(2.4%, env(safe-area-inset-bottom));
+}
+.illustrated .dock.yfive {
+  padding-block: 5px;
+}
+.illustrated .dock.yfive button {
+  padding-block: 6px;
+  gap: 3px;
+}
+.illustrated .dock.yfive .sprite {
+  height: clamp(25px, 4vh, 42px);
+}
+@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 13/10) {
+  .shell.illustrated .land,
+  .shell.illustrated .yland {
+    top: 10%;
+    height: 80%;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .shell.illustrated .land,
+  .shell.illustrated .yland {
+    top: 0;
+    height: 100%;
+  }
+  .illustrated .land .spot {
+    width: var(--mw);
+    height: var(--mh);
+  }
+  .illustrated .ywindow {
+    left: 36.8%;
+    top: 11.5%;
+    width: 23%;
+    height: 28.5%;
+  }
+  .illustrated .ywindow .ydaySun {
+    left: 66.5%;
+    top: 19.6%;
+    width: 28%;
+  }
+  .illustrated .yguest {
+    top: 80%;
+    width: min(19.5vw, 10.7dvh);
+  }
+  .illustrated .yguest.seat0 {
+    left: 38%;
+  }
+  .illustrated .yguest.seat1 {
+    left: 62%;
+  }
+  .illustrated .yweather.lit .ylights {
+    background: radial-gradient(circle at 74% 36%, #ffb5575c, transparent 12%);
+  }
+  .illustrated .dock.yfive {
+    padding-block: 7px;
+  }
+  .illustrated .dock.yfive .sprite {
+    height: clamp(24px, 4vh, 34px);
+  }
+  .illustrated .dock.yfive button {
+    padding-block: 7px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .illustrated .hud {
+    padding-top: 5px;
+  }
+  .illustrated .yguest {
+    top: 79%;
+    width: 10vh;
+  }
+  .illustrated .dock.yfive {
+    padding-block: 3px;
+  }
+  .illustrated .dock.yfive button {
+    padding-block: 4px;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .illustrated .dock.yfive .sprite {
+    height: 21px;
+  }
+  .illustrated .controls {
+    bottom: 2%;
+  }
+}
+@media (hover: none) {
+  .illustrated .spot:hover:not(:focus-visible) .beacon {
+    opacity: 0;
+  }
+}

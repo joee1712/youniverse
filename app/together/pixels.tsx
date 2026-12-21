@@ -3,7 +3,9 @@ export const shirts = ['#f47595', '#efa948', '#6ab9d6', '#75c9a0', '#ac8fe2', '#
 export const hairColors = ['#422939', '#814330', '#d59b48', '#3b405b', '#a45782']
 export const skins = ['#ffe3bf', '#efb385', '#bd795b', '#864b3b']
 const ink = '#32192f'
-export function Pixel({ look, index, embrace = false }: { look?: Look; index: number; embrace?: boolean }) {
+export function Pixel({ look, index, embrace = false, radio = false, speaking = false }: {
+  look?: Look; index: number; embrace?: boolean; radio?: boolean; speaking?: boolean
+}) {
   const l = look || basicLook(index),
     hair = hairColors[l.tint],
     skin = skins[l.skin],
@@ -68,6 +70,21 @@ export function Pixel({ look, index, embrace = false }: { look?: Look; index: nu
           <path d="M8 13h5v4H8zm7 0h5v4h-5zm-2 1h2" fill="none" stroke={ink} />
         ) : null}
       </g>
+      {radio && (
+        <g transform={index === 1 ? 'translate(28 0) scale(-1 1)' : undefined}>
+          <path fill={ink} d="M19 22h4v5h-4z" />
+          <path fill={shirt} d="M19 23h3v3h-3z" />
+          <g transform={speaking ? 'translate(-2 -3)' : undefined}>
+            <path fill={ink} d="M20 20h4v-5h2v5h1v9h-7Z"/>
+            <path fill={index === 0 ? '#69d9ca' : '#ff97ac'} d="M21 21h5v7h-5Z"/>
+            <path fill={ink} d="M22 22h3v2h-3zm0 3h3v1h-3zm0 2h3v1h-3Z"/>
+            <path fill={speaking ? '#aaff7d' : '#ffdd92'} d="M22 22h3v1h-3Z"/>
+            <path fill={ink} d="M18 24h4v4h-4z"/>
+            <path fill={skin} d="M19 25h2v2h-2z"/>
+            {speaking && <path fill="#ffeb91" d="M27 15h2v1h-2zm1 3h3v1h-3zm-1 3h2v1h-2Z"/>}
+          </g>
+        </g>
+      )}
     </svg>
   )
 }

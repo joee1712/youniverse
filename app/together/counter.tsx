@@ -63,7 +63,8 @@ function useTime(seconds: boolean) {
       window.removeEventListener('pageshow', refresh)
     }
   }, [seconds])
-  const first = Date.parse(start + 'Z')
+  const anniversaryDate = useWorld().anniversary
+  const first = Date.parse(anniversaryDate ? anniversaryDate + 'T00:00:00Z' : start + 'Z')
   const diff = now === null ? null : elapsed(first, now)
   const anniversary = diff && !diff.future && diff.values[0] > 0 && !diff.values[1] && !diff.values[2]
   const total = !diff ? 'Our time together' : anniversary ? 'Happy anniversary!' :
@@ -138,7 +139,7 @@ export function OurTime() {
         <Cats />
         {names[0] && names[1] &&
           <h3><bdi>{names[0]}</bdi> <i>♥</i> <bdi>{names[1]}</bdi></h3>}
-        <time dateTime={start.slice(0,10)}>{diff?.future ? 'Starting ' : 'Since '}{caption.format(first)}</time>
+        <time dateTime={new Date(first).toISOString().slice(0,10)}>{diff?.future ? 'Starting ' : 'Since '}{caption.format(first)}</time>
       </div>
       <div className="ot-grid" role="timer" aria-label="Our time together">
         {units.map((unit, i) => {

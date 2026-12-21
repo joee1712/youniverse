@@ -48,6 +48,7 @@ export async function GET(req: Request) {
       const w = visible((await read('world')).doc)
       const files = [
         w.music,
+        ...(w.radio?.tracks ?? []).map((t) => t.src),
         ...Object.values(w.scenes),
         ...w.gifts.map((g) => g.image),
         ...w.photos.map((p) => p.src),
@@ -59,7 +60,7 @@ export async function GET(req: Request) {
       const bytes = await readFile(join(root, 'media', key))
       const mime =
         Object.keys(formats).find((k) => formats[k] === key.split('.')[1]) || 'application/octet-stream'
-      if (mime.startsWith('video/')) return localVideo(bytes, mime, req.headers.get('range'))
+      if (mime.startsWith('video/') || mime.startsWith('audio/')) return localVideo(bytes, mime, req.headers.get('range'))
       return new Response(new Uint8Array(bytes), {
         headers: { 'Content-Type': mime, 'Cache-Control': 'private, no-store' },
       })

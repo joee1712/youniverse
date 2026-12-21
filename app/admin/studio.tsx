@@ -29,8 +29,10 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { Logo, Sprite } from '../art'
-import { type World, type Edition, room, city } from '../world'
-import { labels } from '../content'
+import { type World, type Edition } from '../world'
+import { room, city, withScenes, restoreArtwork, label as placeLabel } from '../scene-map'
+import { labels, profiles } from '../content'
+import { RadioEditor, MoviePreview } from '../radio/editor'
 import { MemoryMap } from '../map'
 import { Model } from '../model'
 import './studio.css'
@@ -242,8 +244,8 @@ const localDate = (iso: string) => {
 const shortTime = (n: number) =>
   new Date(n).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
 export default function Studio({ initial, local }: { initial: Edition; local: boolean }) {
-  const [ed, setEdition] = useState(initial),
-    [w, setWorld] = useState(initial.world)
+  const [ed, setEdition] = useState(() => ({ ...initial, world: withScenes(initial.world) })),
+    [w, setWorld] = useState(ed.world)
   const [tab, choose] = useState<Section>('room'),
     [mobile, phone] = useState(false),
     [current, pick] = useState(0),
@@ -301,8 +303,9 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
         const data = await r.json()
         if (!r.ok)
           throw Error(r.status === 401 ? 'سجّل الدخول تاني في صفحة جديدة.' : data.error || 'تعذّر الحفظ.')
-        setWorld(data.world)
-        setEdition(data)
+        const world = withScenes(data.world)
+        setWorld(world)
+        setEdition({ ...data, world })
         if (action === 'discard') pick(0)
         report(
           action === 'discard'
@@ -387,9 +390,9 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
             </div>
           </div>
           <div className="identity">
-            <Sprite name="Youssey" />
+            <Sprite name={profiles[0]} />
             <div>
-              <strong>{w.names[0]}</strong>
+              <strong>{w.names[0] || profiles[0]}</strong>
               <span>مدير الموقع</span>
             </div>
           </div>
@@ -497,6 +500,10 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                           موبايل
                         </button>
                       </div>
+                      <button className="edOutline" onClick={() => {
+                        if (confirm('ترجع رسمة Youniverse الجديدة ونقطها للمقاس ده بس؟ باقي المحتوى هيفضل زي ما هو.'))
+                          edit(d => restoreArtwork(d, type, mobile))
+                      }}><RotateCcw />استعادة الرسمة ونقطها</button>
                       {upload('تغيير الخلفية', (src) =>
                         edit((d) => {
                           d.scenes[scene] = src
@@ -505,13 +512,13 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                     </div>
                     <div className="workspaceY">
                       <div className="stageWrap">
-                        <div ref={board} className={'stageY ' + (mobile ? 'narrow' : '')} dir="ltr">
+                        <div ref={board} className={'stageY ' + (mobile ? 'narrow' : '')} style={{aspectRatio: mobile ? '941/1672' : '1672/941'}} dir="ltr">
                           <img draggable={false} src={w.scenes[scene]} alt={sel[1]} />
                           {spots.map((s, i) => (
                             <button
                               key={s[0]}
-                              title={labels[s[0]]}
-                              aria-label={labels[s[0]]}
+                              title={placeLabel(s[0])}
+                              aria-label={placeLabel(s[0])}
                               onPointerDown={(e) => {
                                 pick(i)
                                 e.currentTarget.setPointerCapture(e.pointerId)
@@ -539,7 +546,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                           <select value={current} onChange={(e) => pick(+e.target.value)}>
                             {spots.map((s, i) => (
                               <option key={s[0]} value={i}>
-                                {i + 1} · {labels[s[0]]}
+                                {i + 1} · {placeLabel(s[0])}
                               </option>
                             ))}
                           </select>
@@ -663,14 +670,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                   film && (
                     <>
                       {film.src && (
-                        <video
-                          key={film.src}
-                          controls
-                          preload="none"
-                          className="mediaY"
-                          poster={film.poster}
-                          src={film.src}
-                        />
+                        <MoviePreview src={film.src} poster={film.poster} />
                       )}
                       <Field
                         label="اسم الفيديو"
@@ -697,7 +697,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                         )}
                       </div>
                       <Field
-                        label="رابط الفيديو المباشر"
+                        label="رابط يوتيوب أو فيديو مباشر"
                         max={2048}
                         value={film.src}
                         on={(v) =>
@@ -757,7 +757,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                   </p>
                   <div dir="ltr">
                     <MemoryMap
-                      profile="Youssey"
+                      profile={profiles[0]}
                       manage={(pins) =>
                         edit((d) => {
                           d.pins = pins
@@ -830,7 +830,11 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                   ),
                 )}
               {tab === 'music' && (
+                <div className="edStack">
+                  <RadioEditor value={w.radio} save={(value) => edit(d => { d.radio = value })}
+                    upload={(add) => upload('رفع مقطوعة', add, 'audio')} />
                 <div className="edCard edStack">
+                  <h3>موسيقى الأوضة</h3>
                   <Field
                     label="اسم المقطوعة"
                     value={w.track}
@@ -873,13 +877,19 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                     }
                   />
                 </div>
+                </div>
               )}
               {tab === 'names' && (
                 <>
+                  <section className="edCard edStack">
+                    <Field type="date" label="بداية عدّاد Our Time بتوقيت القاهرة" value={w.anniversary ?? ''}
+                      on={v => edit(d => { if (v) d.anniversary = v; else delete d.anniversary })} />
+                    <p>سيب التاريخ فاضي لاستخدام التاريخ الأصلي. الاسم الفاضي بيستخدم اسم الحساب.</p>
+                  </section>
                   <div className="accountGrid">
                     {w.names.map((name, i) => (
                       <section key={i} className="edCard edStack">
-                        <Sprite name={i ? 'Noney' : 'Youssey'} />
+                        <Sprite name={profiles[i]} />
                         <h3>{i ? 'الحساب التاني' : 'حساب الإدارة'}</h3>
                         <Field
                           label="الاسم الظاهر"

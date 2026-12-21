@@ -1,0 +1,93 @@
+.illustrated .paws-cat {
+  position: absolute;
+  z-index: 3;
+  width: clamp(48px,min(9vw,16dvh),175px);
+  aspect-ratio: 1.12;
+  min-height: 44px;
+  left: var(--px);
+  top: var(--py);
+  translate: -50% -100%;
+  transition: left linear var(--travel), top linear var(--travel);
+  border-radius: 48%;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.paws-shadow {
+  position: absolute;
+  inset: 87% 5% -5%;
+  border-radius: 50%;
+  background: #42163080;
+  filter: blur(2px);
+}
+.paws-body, .paws-body i {
+  display: block;
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1;
+  bottom: -11%;
+  left: 0;
+  pointer-events: none;
+}
+.paws-body i {
+  bottom: 0;
+  background: url('/youniverse/persian.webp') 100% 0 / 200% 200% no-repeat;
+  filter: drop-shadow(0 2px 1px #45123775);
+  transform-origin: 50% 88%;
+}
+.paws-cat.nap i {
+  background-position: 0 0;
+  animation: paws-breathe 3.3s ease-in-out infinite;
+}
+.paws-cat.walk i {
+  background-position: 0 100%;
+  animation: paws-step 340ms steps(1,end) infinite, paws-bob 170ms ease-in-out infinite;
+}
+.paws-cat.jump i {
+  background-position: 0 100%;
+}
+.paws-cat.jump .paws-body {animation: paws-leap var(--travel) linear}
+.paws-cat.jump .paws-shadow {opacity: 0}
+.paws-cat b {
+  position: absolute;
+  top: -14%;
+  left: 47%;
+  color: #ff6582;
+  font-size: clamp(18px,2.1vw,34px);
+  text-shadow: 0 2px #661b47, 0 -1px #fff9d3;
+  animation: paws-love 1s ease-out forwards;
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes paws-breathe {50% {transform: scaleY(1.055)}}
+@keyframes paws-step {50% {background-position: 100% 100%}}
+@keyframes paws-bob {50% {transform: translateY(-3%)}}
+@keyframes paws-leap {
+  0%,100% {transform: translateY(0)}
+  12.5%,87.5% {transform: translateY(-23%)}
+  25%,75% {transform: translateY(-39%)}
+  37.5%,62.5% {transform: translateY(-49%)}
+  50% {transform: translateY(-52%)}
+}
+@keyframes paws-love {0% {opacity: 0} 15%,60% {opacity: 1} 100% {opacity: 0;transform: translateY(-100%)}}
+@media (max-aspect-ratio:4/5) {
+  .illustrated .paws-cat {left:var(--pmx);top:var(--pmy);width:clamp(52px,17.5vw,120px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .paws-cat, .paws-cat * {transition:none!important;animation:none!important}
+}
+.illustrated .dock.paws-bar {width:min(94vw,clamp(482px,43vw,610px))}
+.illustrated .dock.paws-bar button {width:25%;white-space:nowrap;font-size:clamp(11px,min(3.05vw,2.1vh),16px)}
+.illustrated .dock.paws-bar button:disabled {opacity:.55;cursor:default}
+.yr-pair {display:flex;align-items:center;justify-content:center;gap:clamp(5px,3vw,24px);width:100%}
+.yr-pair .ypixel {width:min(18vw,76px,12dvh)}
+.yr-pair .yr-wave {display:flex;flex-shrink:0}
+@media(max-width:530px){.paws-full {display:none}}
+@media(max-aspect-ratio:4/5){
+  .illustrated .yguest {top:81%;width:min(18.5vw,9.4dvh)}
+  .illustrated .yguest.seat0 {left:36%}
+  .illustrated .yguest.seat1 {left:64%}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .illustrated .dock.paws-bar {width:min(88vw,425px)}
+  .illustrated .yguest {top:75%}
+}

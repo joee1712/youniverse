@@ -17,15 +17,21 @@ import {
   Flower2,
 } from 'lucide-react'
 import { Sprite, Spark, Logo } from './art'
-import { send, labels, profiles, quick, type View, type State } from './content'
+import { send, labels, profiles, type View, type State } from './content'
 import { Booth } from './booth'
 import { Album, Cinema, Letters, Laptop, MusicButton, Wish } from './extras'
 import { MemoryMap } from './map'
 
 import { Model } from './model'
 import type { World } from './world'
-import { Gift, Compass } from 'lucide-react'
+import { useMemo } from 'react'
+import { withScenes, label, activities, isActivity, portraitSize, type SceneKey } from './scene-map'
+import './scene-map.css'
+import { Gift } from 'lucide-react'
+import { Kitten } from './pet/Kitten'
+import { Dock } from './pet/Dock'
 import Together from './together'
+import { RadioPanel } from './radio'
 import { MovieNight } from './play/movie'
 import { Hearts, usePartnerBeat } from './hearts'
 import { MobileSettings, useMobileRoom } from './mobile'
@@ -37,8 +43,8 @@ const time = (date: number) =>
     hour: '2-digit',
     minute: '2-digit',
   })
-function show(id: View) {
-  return id === 'town' ? 'Explore the city' : id === 'home' ? 'Back home' : labels[id]
+function show(id: SceneKey) {
+  return id === 'town' ? 'Explore the city' : id === 'home' ? 'Back home' : label(id)
 }
 function Panel({
   title,
@@ -85,7 +91,7 @@ function Panel({
 }
 const initial: State = { now: 0, users: [], posts: [] }
 export default function Room({
-  world,
+  world: savedWorld,
   role,
   preview,
 }: {
@@ -93,7 +99,9 @@ export default function Room({
   role: 'local' | 'admin' | 'partner'
   preview: boolean
 }) {
+  const world = useMemo(() => withScenes(savedWorld), [savedWorld])
   const { room, city, scenes } = world
+  const [radioTab, setRadioTab] = useState<'Anghami' | 'Talk'>('Anghami')
   const [activity, explore] = useState<TogetherPage | null>(null)
   const [gifts, setGifts] = useState(world.gifts)
   useEffect(() => {
@@ -113,7 +121,7 @@ export default function Room({
     return () => clearInterval(timer)
   }, [preview])
   const nick = (key: string) =>
-    world.names[profiles.indexOf(key)] || (key === profiles[0] ? 'Player 1' : 'Player 2')
+    world.names[profiles.indexOf(key)] || key
   const fixed = role === 'partner' ? profiles[1] : profiles[0]
   const sandbox = role === 'local' || preview
   const [openedGift, chooseGift] = useState(0)
@@ -128,14 +136,15 @@ export default function Room({
     [written, write] = useState(''),
     [sent, delivered] = useState(false)
   const [toast, say] = useState(''),
-    [pet, purr] = useState(0),
-    [hints, hint] = useState(true),
+    [roam, setRoam] = useState(true),
+    [meows, setMeows] = useState(true),
+    [hints, hint] = useState(false),
     [quiet, still] = useState(false),
     [playing, play] = useState(false),
     [vol, volume] = useState(0.48),
     [songOk, allow] = useState(true),
     [fullscreen, full] = useState(false)
-  const meow = useRef<HTMLAudioElement | null>(null)
+  const catBed = room.find(([key]) => key === 'cat')
   const audio = useRef<HTMLAudioElement>(null),
     toastTimer = useRef(0),
     recent = useRef(0),
@@ -156,8 +165,10 @@ export default function Room({
   useEffect(() => {
     const first = sessionStorage.getItem('yh-player') || localStorage.getItem('yh-last') || profiles[0]
     setProfile(sandbox && profiles.includes(first) ? first : fixed)
-    hint(localStorage.getItem('yh-hint') !== 'off')
+    hint(localStorage.getItem('yh-hint') === 'on')
     still(localStorage.getItem('yh-quiet') === 'on')
+    setRoam(localStorage.getItem('yh-cat-roam') !== 'off')
+    setMeows(localStorage.getItem('yh-cat-voice') !== 'off')
     setInit(true)
     const listen = () => full(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', listen)
@@ -252,6 +263,7 @@ export default function Room({
     play(!playing)
   }
   function open(id: View) {
+    if (id === 'music') { setRadioTab('Anghami'); play(false) }
     write('')
     delivered(false)
     say('')
@@ -261,13 +273,7 @@ export default function Room({
       fromOS.current = false
       return
     }
-    if (id === 'cat') {
-      purr((n) => n + 1)
-      const sound = (meow.current ??= new Audio('/meow.mp3'))
-      sound.currentTime = 0
-      sound.play().catch(() => tell('Could not play the meow.'))
-      return
-    }
+    if (id === 'cat') return
     fromOS.current = view === 'os'
     setView(id)
   }
@@ -321,7 +327,7 @@ export default function Room({
   )
   return (
     <Model.Provider value={world}>
-      <main className={`shell ${quiet ? 'quiet' : ''} ${town ? 'cityScene' : 'roomScene'}`}>
+      <main className={`shell illustrated ${quiet ? 'quiet' : ''} ${town ? 'cityScene' : 'roomScene'}`}>
         <audio ref={audio} src={world.music} loop preload="none" />
         <div key={town ? 'city' : 'room'} className="land">
           <picture>
@@ -334,7 +340,7 @@ export default function Room({
               alt={
                 town
                   ? 'Our seaside town under the moon'
-                  : 'Our room by the sea, with a sleeping kitten and a view of the lighthouse'
+                  : 'Our room by the sea, with a view of the lighthouse'
               }
             />
           </picture>
@@ -350,9 +356,9 @@ export default function Room({
               />
             ))}
           </div>
-          {(town ? city : room).map(([key, x, y, mx, my, w, h, hidden]) => (
+          {(town ? city : room).filter(([id]) => id !== 'cat').map(([key, x, y, mx, my, w, h, hidden]) => (
             <button
-              onClick={() => open(key)}
+              onClick={() => isActivity(key) ? explore(activities[key]) : open(key)}
               key={key}
               aria-label={show(key)}
               className={'spot ' + key + (!hints || hidden ? ' subtle' : '')}
@@ -364,6 +370,8 @@ export default function Room({
                   '--my': my + '%',
                   '--w': w + '%',
                   '--h': h + '%',
+                  '--mw': portraitSize(town, key)[0] + '%',
+                  '--mh': portraitSize(town, key)[1] + '%',
                 } as CSSProperties
               }
             >
@@ -371,15 +379,17 @@ export default function Room({
                 <Spark />
               </span>
               <span className="tip">{show(key)}</span>
-              {key === 'cat' && pet > 0 && (
-                <span className="purr" key={pet}>
-                  {['Purr… ♥', 'Meow!', 'Zzz…', '♡ ♡ ♡'][(pet - 1) % 4]}
-                </span>
-              )}
             </button>
           ))}
         </div>
+        {!town && catBed && (
+          <Kitten bed={[catBed[1], catBed[2], catBed[3], catBed[4]]}
+            roam={roam && !quiet} sound={meows} paused={!!view || !!activity}
+            fail={() => tell('Could not play the meow.')} />
+        )}
         <Together
+          voice={world.radio?.voice ?? true}
+          radio={(tab) => { explore(null); open('music'); setRadioTab(tab) }}
           movie={() => { explore(null); open('movie') }}
           me={profile}
           nick={nick}
@@ -451,19 +461,9 @@ export default function Room({
           </button>
         )}
         <div className="controls">
-          <nav className="dock yfive" aria-label="Our activities">
-            {quick.map((key) => (
-              <button key={key} onClick={() => open(key)}>
-                <Sprite name={key} />
-                <span>{labels[key]}</span>
-                {key === 'sync' && online && <i className="liveDot" title={nick(other) + ' is here'} />}
-              </button>
-            ))}
-            <button onClick={() => explore('explore')} aria-label="Explore">
-              <Compass className="sprite ycompass" />
-              <span>Explore</span>
-            </button>
-          </nav>
+          <Dock hug={() => explore('hug')} hearts={() => open('sync')} terms={() => explore('terms')}
+            talk={() => { open('music'); setRadioTab('Talk') }}
+            voice={world.radio?.voice !== false} here={online ? nick(other) : ''} />
         </div>
         {toast && !view && !activity && (
           <button
@@ -475,7 +475,7 @@ export default function Room({
           </button>
         )}
         {view && (
-          <Panel title={view === 'movie' ? 'Our Movie Night' : labels[view]} key={view} exit={close} view={view}>
+          <Panel title={view === 'movie' ? 'Our Movie Night' : view === 'music' && radioTab === 'Talk' ? 'Walkie-Talkie' : labels[view]} key={view} exit={close} view={view}>
             {view === 'gift' && gifts[openedGift] && (
               <div className="stack">
                 <div className="row">
@@ -685,6 +685,20 @@ export default function Room({
                   />
                 </label>
                 <label>
+                  Let the cat wander
+                  <input type="checkbox" checked={roam && !quiet} disabled={quiet} onChange={() => {
+                    setRoam(!roam)
+                    localStorage.setItem('yh-cat-roam', roam ? 'off' : 'on')
+                  }} />
+                </label>
+                <label>
+                  Cat sounds
+                  <input type="checkbox" checked={meows} onChange={() => {
+                    setMeows(!meows)
+                    localStorage.setItem('yh-cat-voice', meows ? 'off' : 'on')
+                  }} />
+                </label>
+                <label>
                   Reduce motion
                   <input
                     type="checkbox"
@@ -711,7 +725,11 @@ export default function Room({
             {view === 'movie' && (preview ? <Cinema /> : <MovieNight me={profile} looks={(data as State & {life?: import('./together/model').Snapshot}).life?.looks} />)}
             {view === 'os' && <Laptop open={open} />}
             {view === 'letters' && <Letters />}
-            {view === 'music' && musicPanel}
+            {view === 'music' && (
+              <RadioPanel initial={radioTab} looks={(data as State & {life?: import('./together/model').Snapshot}).life?.looks} me={profile} other={nick(other)} preview={preview} quiet={() => play(false)}>
+                {musicPanel}
+              </RadioPanel>
+            )}
             {(view === 'water' || view === 'sky') && <Wish />}
             {error && ['inbox', 'miss', 'sync', 'vase'].includes(view) && (
               <p className="warning" role="alert">

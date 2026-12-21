@@ -17,11 +17,11 @@ import { profiles, type State } from '../content'
 import { Sprite } from '../art'
 import { useMood } from './mood'
 import { Pixel } from './pixels'
-import { Notes, Closet, Cafe, Garden, Observatory, paper, type Info } from './activities'
+import { Notes, Closet, Cafe, Garden, Observatory, type Info } from './activities'
 import { pages, titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
-import { Palette, Clapperboard } from 'lucide-react'
-import { Studio, Wall } from '../play/draw'
+import { Palette, Clapperboard, RadioTower, Headphones } from 'lucide-react'
+import { Studio } from '../play/draw'
 import { Terms, TermsLink } from '../terms'
 import { OurTime, ClockLink } from './counter'
 
@@ -38,6 +38,8 @@ type Props = {
   update: (action: string, args?: object) => Promise<boolean>
   page: Page | null
   go: (page: Page | null) => void
+  radio: (mode: "Anghami" | "Talk") => void
+  voice: boolean
   movie: () => void
   otherPanel: boolean
 }
@@ -149,6 +151,8 @@ export default function Together({
   page,
   go,
   movie,
+  radio,
+  voice,
   otherPanel,
 }: Props) {
   const away = town || page === 'draw' || page === 'sky' || page === 'garden' || page === 'cafe'
@@ -240,12 +244,13 @@ export default function Together({
       setBusy(false)
     }
   }
-  const info = { data, me, nick, act }
-  const stickers = data.notes.slice(0, 3)
+  const info = { data, me, nick, act } // Interactions now use the painted objects.
   const localPanel = page === 'terms' || page === 'time' || page === 'explore' || page === 'light'
   const menu = (
     <div className="ytiles">
       <button onClick={() => go('draw')}><Palette size={25}/>Draw Together</button>
+      <button onClick={() => radio('Anghami')}><Headphones size={25}/>Our Playlist</button>
+      {voice && <button onClick={() => radio('Talk')}><RadioTower size={25}/>Walkie-Talkie</button>}
       <button onClick={movie}><Clapperboard size={25}/>Movie Night</button>
       {pages.slice(1).map((k, i) => {
         const Icon = icons[i]
@@ -262,39 +267,8 @@ export default function Together({
     <>
       <div className="yland">
         {!town && mood.scene}
-        {town ? (
+        {!town && (
           <>
-            <button className="ycity dp-city" onClick={() => go('draw')} aria-label="Draw Together">
-              <Palette size={17} /> Art Studio
-            </button>
-            {(['cafe', 'garden', 'sky'] as const).map((k, i) => {
-              const Icon = icons[i + 4]
-              return (
-                <button key={k} className={'ycity yto-' + k} onClick={() => go(k)} aria-label={titles[k]}>
-                  <Icon size={17} />
-                  <span>{titles[k]}</span>
-                </button>
-              )
-            })}
-          </>
-        ) : (
-          <>
-            {!preview && !page && !otherPanel && <Wall me={me} open={() => go('draw')} />}
-            <button
-              className="ywall"
-              aria-label="Sticky Notes"
-              title="Sticky Notes"
-              onClick={() => go('notes')}
-            >
-              {(stickers.length ? stickers : [null]).map((n, i) => (
-                <i key={i} style={{ background: paper[n?.color ?? 0] }}>
-                  {n ? '♥' : '+'}
-                </i>
-              ))}
-            </button>
-            <button className="ysun" aria-label="Room mood" onClick={() => go('light')}>
-              <CloudSun size={21} />
-            </button>
             {!preview &&
               !hidden &&
               !error &&
@@ -310,7 +284,7 @@ export default function Together({
                       onClick={() => go(p === me ? 'closet' : 'hug')}
                     >
                       <span dir="auto">{nick(p)}</span>
-                      <Pixel index={i} look={data.looks[p]} />
+                      <Pixel index={i} look={data.looks[p]} radio={voice} />
                     </button>
                   ),
               )}

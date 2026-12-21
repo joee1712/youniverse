@@ -1,5 +1,5 @@
 import { labels, type View, type Place } from './content'
-export type Spot = [View, number, number, number, number, number, number, boolean?]
+export type Spot = [View | import('./scene-map').Activity, number, number, number, number, number, number, boolean?]
 export const room: Spot[] = [
   ['town', 5.7, 43, 5.6, 55, 9, 24],
   ['album', 21.8, 40.6, 19.7, 49, 14, 10],
@@ -23,6 +23,8 @@ export const city: Spot[] = [
 
 export type Gift = { title: string; note: string; when: string; image: string }
 export type World = {
+  radio?: import('./radio/shared').Station
+  anniversary?: string
   room: Spot[]
   city: Spot[]
   scenes: { room: string; city: string; mobile: string; town: string }
