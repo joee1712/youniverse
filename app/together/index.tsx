@@ -1,31 +1,20 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  CloudSun,
-  StickyNote,
-  Shirt,
-  HeartHandshake,
-  Coffee,
-  Flower2,
-  Telescope,
-  X,
-  ArrowLeft,
-  Heart,
-  type LucideIcon,
+  HeartHandshake, X, Heart,
 } from 'lucide-react'
 import { profiles, type State } from '../content'
 import { Sprite } from '../art'
 import { useMood } from './mood'
 import { Pixel } from './pixels'
 import { Notes, Closet, Cafe, Garden, Observatory, type Info } from './activities'
-import { pages, titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
+import { titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
-import { Palette, Clapperboard, RadioTower, Headphones } from 'lucide-react'
+import { ThursdayBox, RoomChest, useBox } from '../thursday'
 import { Studio } from '../play/draw'
-import { Terms, TermsLink } from '../terms'
-import { OurTime, ClockLink } from './counter'
+import { Terms } from '../terms'
+import { OurTime } from './counter'
 
-const icons: LucideIcon[] = [CloudSun, StickyNote, Shirt, HeartHandshake, Coffee, Flower2, Telescope]
 type Props = {
   me: string
   nick: (name: string) => string
@@ -38,9 +27,7 @@ type Props = {
   update: (action: string, args?: object) => Promise<boolean>
   page: Page | null
   go: (page: Page | null) => void
-  radio: (mode: "Anghami" | "Talk") => void
   voice: boolean
-  movie: () => void
   otherPanel: boolean
 }
 const fallback: Snapshot = { ...emptyLife(), today: '', here: [] }
@@ -66,13 +53,7 @@ function Popup({ page, go, children }: { page: Page; go: Props['go']; children: 
     >
       <article>
         <header>
-          {page === 'explore' ? (
-            <Sprite name="heart" />
-          ) : (
-            <button aria-label="All activities" onClick={() => go('explore')}>
-              <ArrowLeft size={19} />
-            </button>
-          )}
+          <Sprite name="heart" />
           <h2 id="together-title">{titles[page]}</h2>
           <button aria-label="Close" onClick={() => go(null)}>
             <X size={19} />
@@ -150,13 +131,12 @@ export default function Together({
   update,
   page,
   go,
-  movie,
-  radio,
   voice,
   otherPanel,
 }: Props) {
   const away = town || page === 'draw' || page === 'sky' || page === 'garden' || page === 'cafe'
   const mood = useMood(away)
+  const box = useBox(me, init && !preview, page === 'box', !town)
   const data = state.life || fallback
   const [busy, setBusy] = useState(false),
     [failure, complain] = useState(''),
@@ -245,28 +225,12 @@ export default function Together({
     }
   }
   const info = { data, me, nick, act } // Interactions now use the painted objects.
-  const localPanel = page === 'terms' || page === 'time' || page === 'explore' || page === 'light'
-  const menu = (
-    <div className="ytiles">
-      <button onClick={() => go('draw')}><Palette size={25}/>Draw Together</button>
-      <button onClick={() => radio('Anghami')}><Headphones size={25}/>Our Playlist</button>
-      {voice && <button onClick={() => radio('Talk')}><RadioTower size={25}/>Walkie-Talkie</button>}
-      <button onClick={movie}><Clapperboard size={25}/>Movie Night</button>
-      {pages.slice(1).map((k, i) => {
-        const Icon = icons[i]
-        return (
-          <button key={k} onClick={() => go(k)}>
-            {i >= 4 ? <span className={'yart y' + k} /> : <Icon size={25} />}
-            {titles[k]}
-          </button>
-        )
-      })}
-    </div>
-  )
+  const localPanel = page === 'terms' || page === 'time' || page === 'box' || page === 'light'
   return (
     <>
       <div className="yland">
         {!town && mood.scene}
+        {!town && <RoomChest data={box.data} open={() => go('box')} />}
         {!town && (
           <>
             {!preview &&
@@ -321,12 +285,8 @@ export default function Together({
             disabled={busy || ((preview || !state.life) && !localPanel)}
             className="yfield"
           >
-            {page === 'explore' ? (
-              <>
-                <ClockLink open={() => go('time')} />
-                <TermsLink open={() => go('terms')} />
-                {menu}
-              </>
+            {page === 'box' ? (
+              <ThursdayBox key={me} box={box} preview={preview} other={nick(profiles.find(p => p !== me)!)} />
             ) : page === 'terms' ? (
               <Terms me={me} nick={nick} preview={preview} />
             ) : page === 'time' ? (

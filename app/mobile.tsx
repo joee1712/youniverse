@@ -245,7 +245,7 @@ function Alerts({ role, allowed }: { role: string; allowed: boolean }) {
       </div>
       <small>
         {allowed
-          ? 'Messages, hugs and flowers. Message text stays private.'
+          ? 'Messages, hugs, flowers and Thursday reminders. Notes stay private.'
           : 'Message alerts are paused in the dashboard.'}
       </small>
       {enabled && (

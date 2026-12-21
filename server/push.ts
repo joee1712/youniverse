@@ -13,6 +13,7 @@ type Device = {
   origin: string
   added: number
   tested?: number
+  lastBox?: string
 }
 type Registry = { keys: VapidKeys; devices: Device[] }
 export const sessionHash = (token: string) => createHash('sha256').update(token).digest('hex')
@@ -72,7 +73,7 @@ async function deliver(device: Device, keys: VapidKeys, kind: string) {
     await webpush.sendNotification(device.sub, JSON.stringify({ kind }), {
       vapidDetails: { ...keys, subject: device.origin + '/' },
       timeout: 5000,
-      TTL: 1800,
+      TTL: kind === 'thursday' ? 10800 : 1800,
       urgency: 'high',
     })
     return 'sent'
@@ -109,7 +110,7 @@ export async function configure(
     if (action === 'disable' && !owned) return { enabled: false }
     doc.devices = doc.devices.filter((d) => !same(d) && d.session !== session)
     if (action === 'enable') {
-      doc.devices.unshift({ sub, role, session, origin, added: Date.now(), tested: prior?.tested })
+      doc.devices.unshift({ sub, role, session, origin, added: Date.now(), tested: prior?.tested, lastBox: prior?.lastBox })
       // Keep up to eight signed-in devices for each person.
       let count = 0
       doc.devices = doc.devices.filter((d) => d.role !== role || ++count <= 8)
@@ -118,6 +119,55 @@ export async function configure(
   }
   throw new Failure('Please try again', 409)
 }
+
+// Reserve each device before sending. Overlapping cron invocations cannot both take it.
+export async function remind(day: string) {
+  const result = { sent:0, failed:0, expired:0 }
+  for (let attempt=0; attempt<6; attempt++) {
+    const row = await load()
+    if (!row?.doc.devices.length) return result
+    const { rev, doc } = row
+    const world = visible((await read('world')).doc)
+    const batch: Device[] = []
+    for (const role of ['admin','partner'] as const) {
+      const owner = role === 'admin'
+      const account = owner ? process.env.YH_OWNER_ID : process.env.YH_PARTNER_ID
+      if (!account || !world.notify[owner ? 0 : 1] || (!owner && world.paused)) continue
+      const devices = doc.devices.filter(d => d.role === role && d.lastBox !== day)
+      if (!devices.length) continue
+      const { data, error } = await supa().from('yh_sessions').select('digest')
+        .eq('account',account).in('digest',devices.map(d=>d.session))
+        .gt('expires_at',new Date().toISOString())
+      if (error || !data) throw new Failure('Unable to check subscriptions.',503)
+      const live = new Set(data.map(d => d.digest))
+      for (const device of devices) if (live.has(device.session)) {
+        device.lastBox = day
+        batch.push(device)
+      }
+    }
+    if (!batch.length) return result
+    if (!(await save(rev,doc))) continue
+    const rejected = new Map<string,'failed'|'expired'>()
+    await Promise.all(batch.map(async device => {
+      const status = await deliver(device,doc.keys,'thursday')
+      result[status]++
+      if (status !== 'sent') rejected.set(device.session,status)
+    }))
+    if (rejected.size) for (let retry=0;retry<5;retry++) {
+      const current = await loadExisting()
+      current.doc.devices = current.doc.devices.filter(device => {
+        if (device.lastBox !== day) return true
+        const status = rejected.get(device.session)
+        if (status === 'failed') delete device.lastBox
+        return status !== 'expired'
+      })
+      if (await save(current.rev,current.doc)) break
+    }
+    return result
+  }
+  throw new Failure('Push registry busy.',503)
+}
+
 export async function notifyPartner(sender: Role, kind: 'letter' | 'hug' | 'bouquet') {
   const row = await load()
   if (!row?.doc.devices.length) return

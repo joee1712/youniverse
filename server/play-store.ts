@@ -2,7 +2,7 @@ import { local, supa, root, Failure } from './store'
 import { readFile, mkdir, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 type Row<T> = { doc: T; rev: number }
-type Key = 'cinema' | 'board' | 'gallery' | 'radio' | 'voice'
+type Key = 'cinema' | 'board' | 'gallery' | 'radio' | 'voice' | 'thursday'
 const file = (key: Key) => join(root, 'play-' + key + '.json')
 export async function load<T>(key: Key, empty: () => T, since = -1): Promise<Row<T> | null> {
   let row: Row<T> | null = null

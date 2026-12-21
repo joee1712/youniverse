@@ -47,10 +47,10 @@ export const basicLook = (i: number): Look => ({
 })
 export const drinks = ['Latte', 'Tea', 'Cocoa', 'Lemonade', 'Espresso']
 export const seeds = ['Tulip', 'Daisy', 'Sunflower']
-export const pages = ['explore', 'light', 'notes', 'closet', 'hug', 'cafe', 'garden', 'sky'] as const
+export const pages = ['box', 'light', 'notes', 'closet', 'hug', 'cafe', 'garden', 'sky'] as const
 export type Page = (typeof pages)[number] | 'draw' | 'time' | 'terms'
 export const titles: Record<Page, string> = {
-  explore: 'Our little world',
+  box: 'Thursday Box',
   draw: 'Draw Together',
   light: 'Room mood',
   notes: 'Sticky Notes',

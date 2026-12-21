@@ -299,6 +299,24 @@ export default function Room({
     setView('inbox')
   }, [])
   useMobileRoom(role, preview, openMail)
+  useEffect(() => {
+    if (preview) return
+    const openBox = () => {
+      setView(null)
+      setTown(false)
+      fromOS.current = false
+      explore('box')
+    }
+    const receive = (e: MessageEvent) => { if (e.data?.type === 'yh-open-box') openBox() }
+    const url = new URL(location.href)
+    if (url.searchParams.get('box') === '1') {
+      url.searchParams.delete('box')
+      history.replaceState(history.state, '', url)
+      openBox()
+    }
+    navigator.serviceWorker?.addEventListener('message',receive)
+    return () => navigator.serviceWorker?.removeEventListener('message',receive)
+  }, [preview])
   async function fit() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -389,8 +407,6 @@ export default function Room({
         )}
         <Together
           voice={world.radio?.voice ?? true}
-          radio={(tab) => { explore(null); open('music'); setRadioTab(tab) }}
-          movie={() => { explore(null); open('movie') }}
           me={profile}
           nick={nick}
           state={data}
