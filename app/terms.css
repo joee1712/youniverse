@@ -1,0 +1,154 @@
+.ytc-link {
+  display: flex;
+  width: 100%;
+  margin: 0 0 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  text-align: left;
+  border-radius: 14px;
+  background: #ffded0;
+  border: 2px solid #5a2e49;
+  box-shadow: 0 3px #562b45;
+}
+.ytc-link span {
+  flex: 1;
+}
+.ytc-link small {
+  font-weight: 400;
+  font-size: 13px;
+}
+.ytc,
+.ytc-edit,
+.ytc-sign {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: stretch;
+  overflow-wrap: anywhere;
+}
+.ytc-heading {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border-bottom: 1px dashed #cd899a;
+  padding-bottom: 12px;
+}
+.ytc-heading .sprite {
+  width: 32px;
+}
+.ytc-heading b {
+  color: #9b355b;
+  font-size: 1.23rem;
+}
+.ytc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  counter-reset: clause;
+}
+.ytc li,
+.ytc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+.ytc li:before,
+.ytc-row b {
+  display: grid;
+  place-items: center;
+  flex: 0 0 25px;
+  border-radius: 8px;
+  background: #ffc4bf;
+  color: #6b3048;
+  font-size: 14px;
+  font-weight: bold;
+}
+.ytc li:before {
+  counter-increment: clause;
+  content: counter(clause);
+}
+.ytc li span {
+  flex: 1;
+  text-align: start;
+}
+.ytc-row textarea {
+  resize: vertical;
+  background: #fffaf0;
+  border: 1.5px solid #bf8495;
+  border-radius: 10px;
+  flex: 1;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 8px;
+}
+.ytc-row button {
+  min-width: 28px;
+  height: 44px;
+}
+.ytc-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ytc-pair > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  background: #fffaee;
+  border: 1px dashed #cb8590;
+  border-radius: 12px;
+  padding: 8px;
+}
+.ytc-pair svg {
+  width: 100%;
+  color: #563075;
+}
+.ytc-pair small {
+  font-size: 12px;
+}
+.ytc-sign {
+  gap: 9px;
+}
+.ytc-sign svg[viewBox='0 0 320 112'] {
+  width: 100%;
+  display: block;
+  aspect-ratio: 320/112;
+  background: #fffaf2;
+  outline: 2px solid #b27588;
+  outline-offset: -2px;
+  border-radius: 12px;
+  touch-action: none;
+  color: #563075;
+  -webkit-touch-callout: none;
+}
+.ytc .tab {
+  font-size: 14px;
+  padding: 8px;
+}
+.ytc .row button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 36px;
+}
+@media (max-width: 380px) {
+  .modal.y-terms header {
+    padding: 9px;
+    gap: 6px;
+  }
+  .modal.y-terms header h2 {
+    font-size: 16px;
+  }
+  .y-terms .body {
+    padding: 14px;
+  }
+  .ytc-row {
+    gap: 5px;
+  }
+}

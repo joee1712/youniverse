@@ -21,6 +21,7 @@ const command = z.object({
     'save',
     'delete',
   ]),
+  repeat: z.boolean().optional(),
   presence: presence.optional(),
   event: intent.optional(),
   note: z.string().trim().max(300).default(''),
@@ -73,11 +74,21 @@ export async function POST(req: Request) {
         if (!users.includes(self)) users.push(self)
         if (action !== 'depart') self.seen = now
         if (action === 'pulse') {
+          // Only the two current profiles count. Old names can still exist in saved rooms.
+          const tapping = self as typeof self & { taps?: number; tapped?: number }
+          if (!parsed.data.repeat) {
+            tapping.taps = (tapping.taps ?? 0) + 1
+            tapping.tapped = now
+          }
           self.pulse = now
-          if (users.length === 2 && users.every((p) => now - p.pulse < 4200) && now - self.linked > 7000)
-            users.forEach((p) => (p.linked = now))
+          const other = profile === profiles[0] ? profiles[1] : profiles[0]
+          const partner = users.find((p) => p.profile === other)
+          if (partner?.pulse && now - partner.pulse < 2600) {
+            self.linked = partner.linked = now
+          }
         }
-        if (action === 'release') self.pulse = 0
+        // A short tap must survive until the other device's next poll.
+        // Older clients may still send release. The timestamp expires on its own.
         if (action === 'letter' || action === 'bouquet' || action === 'hug')
           posts.unshift({
             id: Math.max(now, (posts[0]?.id || 0) + 1),

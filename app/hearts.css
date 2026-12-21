@@ -1,0 +1,85 @@
+.yh-duet {
+  gap: 12px;
+}
+.yh-pair {
+  display: flex;
+  width: min(100%, 240px);
+  height: 102px;
+  align-items: center;
+  justify-content: space-between;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.yh-pair span {
+  display: grid;
+  place-items: center;
+  width: 50%;
+  transition: transform 0.46s cubic-bezier(0.2, 0.8, 0.3, 1.16);
+}
+.yh-pair .sprite {
+  width: 66%;
+  opacity: 0.76;
+  filter: saturate(0.65);
+  pointer-events: none;
+}
+.yh-pair span:nth-child(2) .sprite {
+  filter: hue-rotate(273deg) saturate(0.83);
+}
+.yh-pair .yh-beating .sprite,
+.yh-linked .sprite {
+  animation: beat 0.84s infinite;
+  opacity: 1;
+  filter: none;
+}
+.yh-linked span:first-child {
+  transform: translate(36%, -7%) rotate(-11deg);
+}
+.yh-linked span:nth-child(2) {
+  transform: translate(-36%, 7%) rotate(11deg);
+}
+.yh-linked span:nth-child(2) .sprite {
+  filter: hue-rotate(273deg);
+}
+.yh-names {
+  width: min(100%, 240px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  margin-top: -10px;
+}
+.yh-names b:first-child {
+  color: #a53356;
+}
+.yh-names b:nth-child(2) {
+  color: #684296;
+}
+.yh-duet label {
+  font-size: 14px;
+}
+.yh-agreement {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--accent);
+  border-top: 1px dashed #c58a92;
+  padding: 10px 6px 0;
+}
+@media (max-height: 640px) {
+  .modal.sync .body {
+    padding: 12px 14px;
+  }
+  .yh-duet {
+    gap: 8px;
+  }
+  .yh-duet p {
+    font-size: 14px;
+  }
+  .yh-pair {
+    height: 88px;
+    width: min(100%, 212px);
+  }
+  .yh-duet .hold {
+    padding: 11px 14px;
+  }
+}

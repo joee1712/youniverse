@@ -26,6 +26,7 @@ import { Model } from './model'
 import type { World } from './world'
 import { Gift, Compass } from 'lucide-react'
 import Together from './together'
+import { Hearts, usePartnerBeat } from './hearts'
 import { MobileSettings, useMobileRoom } from './mobile'
 import type { Page as TogetherPage } from './together/model'
 const time = (date: number) =>
@@ -122,7 +123,6 @@ export default function Room({
     [init, setInit] = useState(false)
   const [data, setData] = useState(initial),
     [error, setError] = useState(false),
-    [holding, hold] = useState(false),
     [busy, setBusy] = useState(false),
     [written, write] = useState(''),
     [sent, delivered] = useState(false)
@@ -136,21 +136,16 @@ export default function Room({
     [fullscreen, full] = useState(false)
   const meow = useRef<HTMLAudioElement | null>(null)
   const audio = useRef<HTMLAudioElement>(null),
-    releaseTimer = useRef(0),
     toastTimer = useRef(0),
     recent = useRef(0),
     liveProfile = useRef(''),
     lastSeen = useRef(0),
     fromOS = useRef(false),
-    holdActive = useRef(false),
-    lastRead = useRef(0),
-    linkedAt = useRef(0)
+    lastRead = useRef(0)
   const other = profiles[Number(profile === profiles[0])],
     peer = data.users.find((p) => p.profile === other),
     self = data.users.find((p) => p.profile === profile)
   const online = !!peer && !error && data.now - peer.seen < 33000
-  const peerBeat = !!peer && online && data.now - peer.pulse < 4200
-  const together = !!self?.linked && data.now - self.linked < 7000 && !error
   const received = data.posts.filter((p) => p.sender === other && !p.opened)
   const tell = useCallback((message: string) => {
     say(message)
@@ -207,7 +202,6 @@ export default function Room({
     lastSeen.current = 0
     lastRead.current = 0
     recent.current = 0
-    linkedAt.current = 0
     setData(initial)
     setError(false)
     sessionStorage.setItem('yh-player', profile)
@@ -219,14 +213,19 @@ export default function Room({
   }, [profile, init, update])
   useEffect(() => {
     if (!init || preview) return
-    const id = setInterval(
-      () => {
-        if (view === 'sync' || !document.hidden) update('poll')
-      },
-      view === 'sync' ? 1000 : 5200,
-    )
-    return () => clearInterval(id)
-  }, [init, view, update])
+    let stopped = false
+    let timer = 0
+    async function poll() {
+      if (!document.hidden) await update('poll')
+      if (!stopped) timer = window.setTimeout(poll, view === 'sync' ? 650 : 3800)
+    }
+    if (view === 'sync') void poll()
+    else timer = window.setTimeout(poll, 3800)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [init, view, preview, update])
   useEffect(() => {
     if (view === 'inbox' && received[0] && received[0].id > lastRead.current) {
       lastRead.current = received[0].id
@@ -235,34 +234,8 @@ export default function Room({
       })
     }
   }, [view, data, update])
-  useEffect(() => {
-    if (together && self && linkedAt.current !== self.linked) {
-      linkedAt.current = self.linked
-      if (view !== 'sync') tell('Two hearts connected!')
-      if (!quiet) navigator.vibrate?.([90, 80, 100])
-    }
-  }, [together, self, view, tell, quiet])
-  function startHold() {
-    if (holdActive.current) return
-    holdActive.current = true
-    hold(true)
-    update('pulse')
-    releaseTimer.current = window.setInterval(() => update('pulse'), 1400)
-  }
-  const stopHold = useCallback(() => {
-    if (!holdActive.current) return
-    holdActive.current = false
-    hold(false)
-    clearInterval(releaseTimer.current)
-    update('release')
-  }, [update])
-  useEffect(() => {
-    window.addEventListener('blur', stopHold)
-    return () => {
-      window.removeEventListener('blur', stopHold)
-      clearInterval(releaseTimer.current)
-    }
-  }, [stopHold])
+  const heartName = (key: string) => world.names[profiles.indexOf(key)] || key
+  usePartnerBeat(peer, data.now, profile, heartName(other), view === 'sync', tell)
   useEffect(() => {
     const a = audio.current!
     a.volume = vol
@@ -278,7 +251,6 @@ export default function Room({
     play(!playing)
   }
   function open(id: View) {
-    stopHold()
     write('')
     delivered(false)
     say('')
@@ -299,7 +271,6 @@ export default function Room({
     setView(id)
   }
   function close() {
-    stopHold()
     setView(fromOS.current ? 'os' : null)
     fromOS.current = false
   }
@@ -651,63 +622,30 @@ export default function Room({
               </div>
             )}
             {view === 'sync' && (
-              <div className={'stack duet ' + (together ? 'joined' : '')}>
-                <div className="hearts">
-                  <div className={holding ? 'pulse' : ''}>
-                    <Sprite name="heart" />
-                    {nick(profile)}
-                  </div>
-                  <div className={peerBeat ? 'pulse' : ''}>
-                    <Sprite name="heart" />
-                    {nick(other)}
-                  </div>
-                </div>
-                <h3 aria-live="polite">
-                  {together
-                    ? 'Our hearts are connected!'
-                    : peerBeat
-                      ? nick(other) + ' is holding!'
-                      : holding
-                        ? 'Waiting for ' + nick(other) + '…'
-                        : online
-                          ? nick(other) + ' is here!'
-                          : nick(other) + ' is away'}
-                </h3>
-                <p>
-                  {together
-                    ? 'One little moment, just the two of us.'
-                    : 'Choose different profiles on the two devices, then hold both hearts at the same time.'}
-                </p>
-                <button
-                  className="primary hold"
-                  aria-pressed={holding}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    startHold()
-                  }}
-                  onPointerUp={stopHold}
-                  onPointerCancel={stopHold}
-                  onLostPointerCapture={stopHold}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault()
-                      startHold()
-                    }
-                  }}
-                  onKeyUp={stopHold}
-                  onBlur={stopHold}
-                  onContextMenu={(e) => e.preventDefault()}
-                >
-                  <Heart fill="currentColor" size={20} />
-                  {holding ? 'Holding…' : 'Hold my heart'}
-                </button>
+              <Hearts
+                key={profile}
+                mine={heartName(profile)}
+                theirs={heartName(other)}
+                self={self}
+                peer={peer}
+                online={online}
+                now={data.now}
+                error={error}
+                preview={preview}
+                update={update}
+                terms={() => {
+                  setView(null)
+                  fromOS.current = false
+                  explore('terms')
+                }}
+              >
                 <small>
                   {self?.linked ? 'Last connected ' + time(self.linked) + ' · ' : ''}
                   <button className="under" onClick={() => open('guest')}>
                     {sandbox ? 'Switch profile' : 'My profile'}
                   </button>
                 </small>
-              </div>
+              </Hearts>
             )}
             {view === 'settings' && (
               <div className="stack settingsBox">

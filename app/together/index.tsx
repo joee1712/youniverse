@@ -20,6 +20,7 @@ import { Pixel } from './pixels'
 import { Notes, Closet, Cafe, Garden, Observatory, paper, type Info } from './activities'
 import { pages, titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
+import { Terms, TermsLink } from '../terms'
 import { OurTime, ClockLink } from './counter'
 
 const icons: LucideIcon[] = [CloudSun, StickyNote, Shirt, HeartHandshake, Coffee, Flower2, Telescope]
@@ -237,7 +238,7 @@ export default function Together({
   }
   const info = { data, me, nick, act }
   const stickers = data.notes.slice(0, 3)
-  const localPanel = page === 'time' || page === 'explore' || page === 'light'
+  const localPanel = page === 'terms' || page === 'time' || page === 'explore' || page === 'light'
   const menu = (
     <div className="ytiles">
       {pages.slice(1).map((k, i) => {
@@ -339,8 +340,11 @@ export default function Together({
             {page === 'explore' ? (
               <>
                 <ClockLink open={() => go('time')} />
+                <TermsLink open={() => go('terms')} />
                 {menu}
               </>
+            ) : page === 'terms' ? (
+              <Terms me={me} nick={nick} preview={preview} />
             ) : page === 'time' ? (
               <OurTime />
             ) : page === 'light' ? (
