@@ -1,34 +1,26 @@
 'use client'
 import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react'
-import {
-  Radio as Antenna,
-  Heart,
-  Play,
-  Pause,
-  ExternalLink,
-  SkipForward,
-  SkipBack,
-  Disc3,
-  Music2,
-} from 'lucide-react'
+import { Radio as Antenna, Heart, Music2, Search } from 'lucide-react'
 import { useWorld } from '../model'
 import { time } from '../play/shared'
+import { Deck } from './deck'
 import { Walkie } from './walkie'
 import {
   station,
-  mobileLink,
-  player,
+  audius,
+  filename,
+  direct,
+  type PickResult,
+  type Song,
   emptyMix,
   send,
-  position,
   activeUntil,
   type Mix,
-  type Track,
-  type Station,
+  musicSource,
 } from './shared'
 import './radio.css'
 type Row = { doc: Mix; rev: number; now: number }
-type Mode = 'Anghami' | 'Listen' | 'Talk' | 'Room'
+type Mode = 'Listen' | 'Talk' | 'Room'
 function useMix(me: string, enabled: boolean) {
   const [mix, setMix] = useState(emptyMix),
     [error, warn] = useState(''),
@@ -41,9 +33,10 @@ function useMix(me: string, enabled: boolean) {
   const call = useCallback(
     async (action: object) => {
       try {
-        const t = Date.now()
+        const t = Date.now(),
+          token = tab.current
         const row = await send<Row>(me, { ...action, tab: tab.current })
-        if (!valid.current) return false
+        if (!valid.current || token !== tab.current) return false
         if (row.rev >= revision.current) {
           offset.current = row.now - (t + Date.now()) / 2
           if (row.rev > revision.current) {
@@ -66,6 +59,9 @@ function useMix(me: string, enabled: boolean) {
   useEffect(() => {
     valid.current = true
     tab.current = crypto.randomUUID()
+    revision.current = -1
+    setMix(emptyMix())
+    setOnline(false)
     return () => {
       valid.current = false
     }
@@ -87,307 +83,232 @@ function useMix(me: string, enabled: boolean) {
   return { mix, now, tab, call, error, warn, online }
 }
 type Room = ReturnType<typeof useMix>
-function Anghami({ config, me, preview }: { config: Station; me: string; preview: boolean }) {
-  const url = player(config.playlist)
-  const [show, setShow] = useState(preview)
-  const remember = 'yh-widget-' + me + '-' + config.playlist
-  useEffect(() => {
-    try {
-      setShow(preview || sessionStorage.getItem(remember) === 'open')
-    } catch {}
-  }, [remember, preview])
-  function reveal(value: boolean) {
-    setShow(value)
-    try {
-      if (value) sessionStorage.setItem(remember, 'open')
-      else sessionStorage.removeItem(remember)
-    } catch {}
-  }
-  if (!config.playlist) return <small>Add a playlist in Music settings.</small>
-  return (
-    <section className="yr-pane">
-      <div className="yr-title">
-        <Disc3 size={24} />
-        <b dir="auto">{config.title}</b>
-        <Heart size={17} fill="currentColor" />
-      </div>
-      {!show && (
-        <div className="yr-station">
-          <div className="yr-disc">
-            <Heart size={18} fill="currentColor" />
-          </div>
-          <b>Our playlist</b>
-          <small>
-            Sign in on Anghami, then come back and open the playlist. Already signed in? Open it below.
-          </small>
-        </div>
-      )}
-      <div className="yr-actions">
-        <a className="yr-btn" href={config.playlist} target="_blank" rel="noopener noreferrer">
-          Log in on Anghami <ExternalLink size={15} />
-        </a>
-        {!show && url ? (
-          <button className="yr-btn yr-main" onClick={() => reveal(true)}>
-            Show playlist
-          </button>
-        ) : (
-          <a
-            className="yr-btn yr-main"
-            href={mobileLink(config.playlist)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open in app <ExternalLink size={15} />
-          </a>
-        )}
-      </div>
-      {url && show && (
-        <iframe
-          title={'Anghami · ' + config.title}
-          src={url}
-          allow="autoplay; encrypted-media"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      )}
-      <small>Anghami playback is separate on each phone. Use Listen for synced audio from your room.</small>
-      {url && show && (
-        <button className="yr-link" onClick={() => reveal(false)}>
-          Close player
-        </button>
-      )}
-    </section>
-  )
-}
-function Listen({ room: r, me, other, tracks }: { room: Room; me: string; other: string; tracks: Track[] }) {
-  const audio = useRef<HTMLAudioElement>(null),
-    current = useRef(''),
-    [joined, join] = useState(false),
-    [busy, wait] = useState(false)
-  const [length, duration] = useState(0),
-    [at, progress] = useState(0),
-    [drag, seek] = useState<number | null>(null),
-    [locked, unlock] = useState(false),
-    [failed, fail] = useState(false)
-  const { mix: m, call, now, tab } = r
-  const index = Math.max(
-    0,
-    tracks.findIndex((t) => t.src === m.src),
-  )
-  const song = tracks[index]
-  const running = m.playing && m.src === song.src && activeUntil(m) > now()
-  const partner = Object.entries(m.seats).some(([key, s]) => key !== me && now() - s.seen < 25000)
-  const endedSerial = useRef(-1)
+function Listen({ room: r, me, other }: { room: Room; me: string; other: string }) {
+  const [results, setResults] = useState<PickResult | null>(null)
+  const [looking, searching] = useState(false)
+  const [joined, join] = useState(false)
+  const [busy, wait] = useState(false)
+  const [link, type] = useState('')
+  const [message, show] = useState('')
+  const pending = useRef(false)
+  const alive = useRef(true)
+  const host = useRef<HTMLElement>(null)
+  const { mix: m, call, now, tab, online } = r
+  const [allowed, allow] = useState('')
+  const [active, spinning] = useState(false)
+  const song =
+    direct(m.src) || audius(m.src) ? { src: m.src, name: m.name || filename(m.src) || 'Audius' } : null
   const own = joined && m.seats[me]?.tab === tab.current
-  const control = (src: string, elapsed: number, playing: boolean) => {
-    if (!own || busy) return
+  const partner = Object.entries(m.seats).some(([key, s]) => key !== me && now() - s.seen < 25000)
+  const running = m.playing && m.src === song?.src && activeUntil(m) > now()
+  const accepted = !!song && (audius(song.src) || allowed === song.src)
+  function top() {
+    const scroller = host.current?.closest('.body')
+    if (scroller) scroller.scrollTop = 0
+  }
+  async function control(src: string, elapsed: number, playing: boolean, info?: Song) {
+    if (!own || pending.current || !online) return false
+    pending.current = true
     wait(true)
-    void call({ type: 'control', serial: m.serial, src, elapsed, playing }).finally(() => wait(false))
-  }
-  function attempt() {
-    const el = audio.current!
-    void el
-      .play()
-      .then(() => unlock(false))
-      .catch((e) => {
-        if (e.name === 'NotAllowedError') unlock(true)
+    r.warn('')
+    try {
+      return await call({
+        type: 'control',
+        serial: m.serial,
+        src,
+        elapsed,
+        playing,
+        name: info?.name,
+        artist: info?.artist,
       })
+    } finally {
+      pending.current = false
+      if (alive.current) wait(false)
+    }
   }
-  function prime() {
-    const el = audio.current!
-    if (!el.paused) return
-    void el.play().catch(() => {})
-    el.pause()
+  function leave(id: string) {
+    void send(me, { type: 'seat', leave: true, tab: id }, true).catch(() => {})
   }
   async function enter() {
-    prime()
     wait(true)
     const id = tab.current
     if (await call({ type: 'seat', leave: false })) {
-      if (audio.current) join(true)
-      else void send(me, { type: 'seat', leave: true, tab: id }, true).catch(() => {})
+      if (alive.current && !document.hidden) join(true)
+      else leave(id)
     }
-    wait(false)
+    if (alive.current) wait(false)
   }
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   useEffect(() => {
     if (!joined) return
     const id = tab.current
-    const leave = () => {
-      void send(me, { type: 'seat', leave: true, tab: id }, true).catch(() => {})
-    }
     const timer = setInterval(() => {
       if (!document.hidden) void call({ type: 'seat', leave: false })
     }, 9000)
     const hide = () => {
-      if (document.hidden) {
-        audio.current?.pause()
-        join(false)
-      }
+      if (document.hidden) join(false)
     }
     document.addEventListener('visibilitychange', hide)
     return () => {
       clearInterval(timer)
-      leave()
+      leave(id)
       document.removeEventListener('visibilitychange', hide)
     }
   }, [joined, call, me, tab])
   useEffect(() => {
     if (joined && m.seats[me] && m.seats[me].tab !== tab.current) join(false)
   }, [joined, m, me, tab])
-  useEffect(() => {
-    const el = audio.current!
-    if (current.current !== song.src) {
-      current.current = song.src
-      duration(0)
-      progress(0)
-      fail(false)
-      unlock(false)
-      el.src = song.src
+  async function select(src: string, info?: Song) {
+    if (await control(src, 0, false, info)) {
+      allow(src)
+      type('')
+      show('')
+      setResults(null)
+      top()
     }
-    function adjust() {
-      if (!own || !r.online || !running || activeUntil(m) <= now()) {
-        el.pause()
-        if (!own || !r.online) return
+  }
+  async function choose() {
+    const raw = link.trim()
+    if (!raw || looking || busy || !own) return
+    show('')
+    setResults(null)
+    if (direct(raw)) return select(raw)
+    searching(true)
+    try {
+      const response = await send<PickResult>(me, { type: 'lookup', query: raw, tab: tab.current })
+      if (!alive.current) return
+      if (response.exact && response.songs.length === 1)
+        await select(response.songs[0].src, response.songs[0])
+      else {
+        setResults(response)
+        type(response.query)
+        if (!response.songs.length) show('No matches on Audius. Try a shorter title or the artist’s name.')
       }
-      const t = m.src === song.src ? position(m, now()) : 0
-      if (el.readyState >= 1 && Number.isFinite(el.duration)) {
-        if (t >= el.duration) {
-          el.pause()
-          progress(el.duration)
-          if (running && activeUntil(m) > now() && !busy && endedSerial.current !== m.serial) {
-            endedSerial.current = m.serial
-            const next = tracks[index + 1]
-            void call({
-              type: 'control',
-              serial: m.serial,
-              src: next?.src || song.src,
-              elapsed: 0,
-              playing: !!next,
-            }).then((ok) => {
-              if (!ok) endedSerial.current = -1
-            })
-          }
-          return
-        }
-        if (Math.abs(el.currentTime - t) > (el.paused ? 0.18 : 0.75)) el.currentTime = t
-      }
-      if (running && activeUntil(m) > now() && el.paused && !locked && !el.ended && !el.error) attempt()
+    } catch (e) {
+      show(e instanceof Error ? e.message : 'Try another title.')
+    } finally {
+      if (alive.current) searching(false)
     }
-    adjust()
-    el.addEventListener('loadedmetadata', adjust)
-    const timer = setInterval(adjust, 800)
-    return () => {
-      clearInterval(timer)
-      el.removeEventListener('loadedmetadata', adjust)
-    }
-  }, [song.src, m, own, running, locked, r.online, now, busy, call, index, tracks])
-  useEffect(() => {
-    const el = audio.current!
-    return () => {
-      el.pause()
-      el.removeAttribute('src')
-      el.load()
-      current.current = ''
-    }
-  }, [])
-  function move(n: number) {
-    control(tracks[(index + n + tracks.length) % tracks.length].src, 0, running)
   }
   return (
-    <section className="yr-pane">
-      <div className={'yr-station ' + (running && own && !locked && !failed ? 'yr-live' : '')}>
+    <section className="yr-pane" ref={host}>
+      <div className={'yr-station ' + (active && own && running ? 'yr-live' : '')}>
         <div className="yr-disc">
           <Heart size={18} fill="currentColor" />
         </div>
-        <b dir="auto">{song.name}</b>
+        <b dir="auto">{song?.name || 'Listen together'}</b>
+        {song && audius(song.src) && (
+          <span className="yr-source">
+            <bdi>{m.artist}</bdi>
+            {m.artist ? ' · ' : ''}Audius
+          </span>
+        )}
         <small>{partner ? other + ' is here' : 'Waiting for ' + other}</small>
       </div>
-      <audio
-        ref={audio}
-        preload="metadata"
-        playsInline
-        onLoadedMetadata={(e) =>
-          duration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
-        }
-        onTimeUpdate={(e) => progress(e.currentTarget.currentTime)}
-        onError={(e) => {
-          if (e.currentTarget.getAttribute('src')) fail(true)
-        }}
-      />
       {!own ? (
-        <button className="yr-btn yr-main" disabled={busy || !r.online} onClick={enter}>
-          Join listening room
-        </button>
+        <>
+          <button className="yr-btn yr-main" disabled={busy || !online} onClick={enter}>
+            {busy ? 'Joining…' : 'Join listening room'}
+          </button>
+          <small>Both tap Join. Either of you can play, pause or seek.</small>
+        </>
       ) : (
         <>
-          <div className="yr-seek">
-            <small>{time(drag ?? at)}</small>
-            <input
-              aria-label="Seek together"
-              type="range"
-              min="0"
-              max={length || 1}
-              step=".1"
-              disabled={!length || busy}
-              value={drag ?? at}
-              onChange={(e) => seek(Number(e.target.value))}
-              onPointerCancel={() => seek(null)}
-              onPointerUp={(e) => {
-                control(song.src, Number(e.currentTarget.value), running)
-                seek(null)
+          {!song ? null : !accepted ? (
+            <div className="yr-note">
+              <small>Shared audio from {new URL(song.src).hostname}</small>
+              <button className="yr-btn" onClick={() => allow(song.src)}>
+                Enable this track
+              </button>
+            </div>
+          ) : (
+            <Deck
+              key={song.src}
+              src={song.src}
+              spinning={spinning}
+              mix={m}
+              now={now}
+              online={online}
+              busy={busy}
+              control={(t, playing) => {
+                void control(song.src, t, playing)
               }}
-              onKeyUp={(e) => {
-                control(song.src, Number(e.currentTarget.value), running)
-                seek(null)
+              finish={() => {
+                void control(song.src, 0, false)
               }}
             />
-            <small>{time(length)}</small>
-          </div>
-          <div className="yr-actions">
-            <button className="yr-btn" disabled={busy} aria-label="Previous" onClick={() => move(-1)}>
-              <SkipBack size={19} />
-            </button>
-            <button
-              className="yr-btn yr-main"
-              disabled={busy || failed}
-              onClick={() => {
-                if (!running) prime()
-                control(song.src, at >= length && length ? 0 : at, !running)
-              }}
-            >
-              {running ? <Pause size={17} /> : <Play size={17} />}
-              {running ? 'Pause' : 'Play'}
-            </button>
-            <button className="yr-btn" disabled={busy} aria-label="Next" onClick={() => move(1)}>
-              <SkipForward size={19} />
-            </button>
-          </div>
-          {locked && running && (
-            <button className="yr-btn" onClick={attempt}>
-              Tap to enable audio
-            </button>
           )}
+          <form
+            className="yr-request"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void choose()
+            }}
+          >
+            <label htmlFor="yr-link">Find a song</label>
+            <div>
+              <input
+                id="yr-link"
+                type="text"
+                autoComplete="off"
+                dir="auto"
+                value={link}
+                placeholder="Song name or link"
+                maxLength={2048}
+                disabled={busy || looking}
+                onChange={(e) => {
+                  setResults(null)
+                  type(e.target.value)
+                  show('')
+                }}
+              />
+              <button
+                className="yr-btn"
+                aria-label="Find"
+                disabled={!link.trim() || !online || busy || looking}
+              >
+                <Search size={18} />
+                {looking ? '…' : 'Find'}
+              </button>
+            </div>
+            <small>
+              YouTube links search Audius by title. You can also paste an Audius link or a direct audio file.
+            </small>
+            {message && <small role="alert">{message}</small>}
+          </form>
+          {results && results.songs.length > 0 && (
+            <section className="yr-results" aria-label="Audius results">
+              <small role="status">
+                {results.origin ? results.origin + ' title · ' : ''}Choose a version on Audius
+              </small>
+              {results.songs.map((t) => (
+                <button
+                  key={t.src}
+                  type="button"
+                  className="yr-track"
+                  disabled={busy || !online}
+                  onClick={() => void select(t.src, t)}
+                >
+                  <Music2 size={17} />
+                  <span>
+                    <bdi>{t.name}</bdi>
+                    <small dir="auto">{t.artist}</small>
+                  </span>
+                  <small>{time(t.seconds)}</small>
+                </button>
+              ))}
+            </section>
+          )}
+          <button className="yr-link" onClick={() => join(false)}>
+            Leave listening room
+          </button>
         </>
       )}
-      {failed && <small role="alert">This file could not play. Choose another track or check its URL.</small>}
-      <small>
-        Both tap Join. Either of you can play, pause or seek. This queue uses audio from your dashboard.
-      </small>
-      {tracks.map((t, i) => (
-        <button
-          key={i}
-          aria-pressed={index === i}
-          disabled={!own || busy}
-          className="yr-track"
-          onClick={() => {
-            prime()
-            control(t.src, 0, true)
-          }}
-        >
-          <span>{String(i + 1).padStart(2, '0')}</span>
-          <bdi>{t.name}</bdi>
-          <Music2 size={16} />
-        </button>
-      ))}
     </section>
   )
 }
@@ -412,36 +333,39 @@ export function RadioPanel({
     config = world.radio ?? station
   const [mode, setMode] = useState<Mode>(initial === 'Talk' && !config.voice ? 'Room' : initial)
   const room = useMix(me, !preview && mode === 'Listen')
-  const tabs: Mode[] = ['Anghami', 'Listen', ...(config.voice ? ['Talk' as const] : []), 'Room']
-  const tracks = config.tracks.length ? config.tracks : [{ name: world.track, src: world.music }]
+  const tabs: Mode[] = ['Listen', ...(config.voice ? ['Talk' as const] : []), 'Room']
   return (
     <div className="yr-root">
-      {initial !== 'Talk' && <nav aria-label="Music and voice">
-        {tabs.map((k) => (
-          <button
-            key={k}
-            aria-pressed={mode === k}
-            onClick={() => {
-              if (k !== 'Room') quiet()
-              room.warn('')
-              setMode(k)
-            }}
-          >
-            {k === 'Talk' && <Antenna size={15} />}
-            {k}
-          </button>
-        ))}
-      </nav>}
+      {initial !== 'Talk' && (
+        <nav aria-label="Music and voice">
+          {tabs.map((k) => (
+            <button
+              key={k}
+              aria-pressed={mode === k}
+              onClick={() => {
+                if (k !== 'Room') quiet()
+                room.warn('')
+                setMode(k)
+              }}
+            >
+              {k === 'Talk' && <Antenna size={15} />}
+              {k}
+            </button>
+          ))}
+        </nav>
+      )}
       {mode === 'Room' ? (
-        children
-      ) : mode === 'Anghami' ? (
-        <Anghami me={me} config={config} preview={preview} />
+        musicSource(world.music) === 'audio' ? (
+          children
+        ) : (
+          <small>Room music needs an audio file.</small>
+        )
       ) : preview ? (
         <small>Open the published room to connect both accounts.</small>
       ) : mode === 'Talk' ? (
         <Walkie me={me} other={other} limit={config.seconds} looks={looks} />
       ) : (
-        <Listen room={room} me={me} other={other} tracks={tracks} />
+        <Listen room={room} me={me} other={other} />
       )}
       {room.error && (
         <button className="yr-link" onClick={() => room.warn('')}>

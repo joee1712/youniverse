@@ -33,6 +33,7 @@ import { type World, type Edition } from '../world'
 import { room, city, withScenes, restoreArtwork, label as placeLabel } from '../scene-map'
 import { labels, profiles } from '../content'
 import { RadioEditor, MoviePreview } from '../radio/editor'
+import { musicSource } from '../radio/shared'
 import { MemoryMap } from '../map'
 import { Model } from '../model'
 import './studio.css'
@@ -831,8 +832,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                 )}
               {tab === 'music' && (
                 <div className="edStack">
-                  <RadioEditor value={w.radio} save={(value) => edit(d => { d.radio = value })}
-                    upload={(add) => upload('رفع مقطوعة', add, 'audio')} />
+                  <RadioEditor value={w.radio} save={(value) => edit(d => { d.radio = value })} />
                 <div className="edCard edStack">
                   <h3>موسيقى الأوضة</h3>
                   <Field
@@ -844,7 +844,9 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                       })
                     }
                   />
-                  <audio key={w.music} controls src={w.music} />
+                  {musicSource(w.music)==='audio' ?
+                    <audio key={w.music} controls src={w.music} /> :
+                    <p role="alert">موسيقى الأوضة محتاجة ملف صوت. اختار موسيقى الخلفية من تحت.</p>}
                   <div className="edActions">
                     {upload(
                       'تغيير الموسيقى',

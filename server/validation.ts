@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { validPlaylist, anghami } from '../app/radio/shared'
 import type { World } from '../app/world'
 import { room, city } from '../app/scene-map'
 const text = z.string().trim().min(1).max(140)
@@ -24,13 +23,12 @@ function spots(list: typeof room) {
 const schema = z.object({
   anniversary: z.iso.date().optional(),
   radio: z.object({
-    title: text.max(70),
-    playlist: z.string().trim().max(2048).refine(validPlaylist),
     voice: z.boolean(),
     seconds: z.number().int().refine(v => [10,20,30,45,60].includes(v)),
-    tracks: z.array(z.object({ name: text, src: path.refine(s => !anghami(s) &&
-      (s === '/dusk.mp3' || /^https:\/\//.test(s) || /\.(mp3|m4a|ogg|wav)$/.test(s))) }))
-      .max(40).refine(list => new Set(list.map(t => t.src)).size === list.length),
+    // Preserve older published recordings when editing unrelated room settings.
+    tracks: z.array(z.object({
+      name: text, src: path, links: z.array(z.string().max(2048)).max(8).optional(),
+    })).max(40).optional(),
   }).optional(),
   room: spots(room),
   city: spots(city),

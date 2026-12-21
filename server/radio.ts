@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { profiles } from '../app/content'
-import { emptyMix, position, activeUntil, station, type Signal } from '../app/radio/shared'
+import { emptyMix, position, activeUntil, station, direct, audius, filename, type Signal } from '../app/radio/shared'
+import { tunes } from './tunes'
 import { Failure, visible, read } from './store'
 import { load, change } from './play-store'
 const tab = z.string().uuid()
@@ -8,11 +9,14 @@ export const radioRequest = z.object({
   profile: z.string().refine((s) => profiles.includes(s)),
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('poll') }),
+    z.object({ type: z.literal('lookup'), tab, query: z.string().trim().min(1).max(2048) }),
     z.object({ type: z.literal('seat'), tab, leave: z.boolean() }),
     z.object({
       type: z.literal('control'),
       tab,
       src: z.string().min(1).max(2048),
+      name: z.string().trim().max(160).optional(),
+      artist: z.string().trim().max(80).optional(),
       elapsed: z.number().min(0).max(86400),
       playing: z.boolean(),
       serial: z.number().int().nonnegative(),
@@ -103,11 +107,14 @@ async function voice(me: string, a: Extract<RequestData['action'], { type: 'voic
 }
 export async function radio({ profile: me, action: a }: RequestData) {
   if (a.type === 'voice') return voice(me, a)
-  if (a.type === 'control') {
-    const w = visible((await read('world')).doc)
-    if (w.music !== a.src && !w.radio?.tracks.some((t) => t.src === a.src))
-      throw new Failure('Track unavailable. Refresh the room.', 404)
+  if (a.type === 'lookup') {
+    const current = (await load('radio', emptyMix))!.doc.seats[me]
+    if (current?.tab !== a.tab || Date.now() - current.seen > 25000)
+      throw new Failure('Join the listening room first.', 409)
+    return tunes(a.query)
   }
+  if (a.type === 'control' && !direct(a.src) && !audius(a.src))
+    throw new Failure('Choose a new audio track.', 400)
   const row =
     a.type === 'poll'
       ? (await load('radio', emptyMix))!
@@ -132,10 +139,13 @@ export async function radio({ profile: me, action: a }: RequestData) {
             }
           }
           if (a.type === 'control') {
-            if (d.seats[me]?.tab !== a.tab) throw new Failure('Join the listening room first.', 409)
+            if (d.seats[me]?.tab !== a.tab || now - d.seats[me].seen > 25000)
+              throw new Failure('Join the listening room first.', 409)
             if (d.serial !== a.serial) throw new Failure('The track just changed. Try again.', 409)
             Object.assign(d, {
               src: a.src,
+              name: audius(a.src) ? a.name || (a.src === d.src && d.name) || 'Audius' : filename(a.src),
+              artist: audius(a.src) ? a.artist ?? (a.src === d.src ? d.artist || '' : '') : '',
               elapsed: a.elapsed,
               playing: a.playing,
               at: now,

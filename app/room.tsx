@@ -32,6 +32,7 @@ import { Kitten } from './pet/Kitten'
 import { Dock } from './pet/Dock'
 import Together from './together'
 import { RadioPanel } from './radio'
+import { musicSource } from './radio/shared'
 import { MovieNight } from './play/movie'
 import { Hearts, usePartnerBeat } from './hearts'
 import { MobileSettings, useMobileRoom } from './mobile'
@@ -101,7 +102,7 @@ export default function Room({
 }) {
   const world = useMemo(() => withScenes(savedWorld), [savedWorld])
   const { room, city, scenes } = world
-  const [radioTab, setRadioTab] = useState<'Anghami' | 'Talk'>('Anghami')
+  const [radioTab, setRadioTab] = useState<'Listen' | 'Talk'>('Listen')
   const [activity, explore] = useState<TogetherPage | null>(null)
   const [gifts, setGifts] = useState(world.gifts)
   useEffect(() => {
@@ -259,11 +260,15 @@ export default function Room({
     else a.pause()
   }, [vol, playing, view])
   function music() {
+    if (musicSource(world.music) !== 'audio') {
+      open('music')
+      return
+    }
     allow(true)
     play(!playing)
   }
   function open(id: View) {
-    if (id === 'music') { setRadioTab('Anghami'); play(false) }
+    if (id === 'music') { setRadioTab('Listen'); play(false) }
     write('')
     delivered(false)
     say('')
@@ -346,7 +351,7 @@ export default function Room({
   return (
     <Model.Provider value={world}>
       <main className={`shell illustrated ${quiet ? 'quiet' : ''} ${town ? 'cityScene' : 'roomScene'}`}>
-        <audio ref={audio} src={world.music} loop preload="none" />
+        <audio ref={audio} src={musicSource(world.music) === 'audio' ? world.music : undefined} loop preload="none" />
         <div key={town ? 'city' : 'room'} className="land">
           <picture>
             <source media="(max-aspect-ratio: 4/5)" srcSet={town ? scenes.town : scenes.mobile} />

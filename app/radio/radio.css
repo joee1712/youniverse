@@ -99,14 +99,6 @@
   opacity: 0.57;
   cursor: default;
 }
-.yr-root iframe {
-  border: 0;
-  width: 100%;
-  min-width: 0;
-  height: clamp(290px, 51dvh, 450px);
-  background: #191324;
-  border-radius: 14px;
-}
 .yr-card {
   background: #ffebd6;
   border: 1px solid #dca994;
@@ -257,3 +249,100 @@
     animation: none;
   }
 }
+
+.yr-request {
+  display: grid;
+  gap: 6px;
+  text-align: start;
+  padding: 10px 12px 13px;
+  border: 1px solid #e0b6a7;
+  border-radius: 16px;
+  background: #ffe5d2;
+}
+.yr-request label {
+  font-weight: 700;
+  color: #793755;
+  font-size: 14px;
+}
+.yr-request div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.yr-request input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: #fffaf0;
+  font-size: 16px;
+  border: 1px solid #ba8d85;
+  border-radius: 9px;
+  padding: 9px;
+}
+.yr-request .yr-btn {
+  background: #ffc0bd;
+  padding: 7px 12px;
+  min-height: 40px;
+}
+.yr-note {
+  display: grid;
+  justify-items: center;
+  color: #952446;
+}
+.yr-seek small {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 360px) {
+  .yr-request {
+    padding: 8px 8px 10px;
+  }
+  .yr-pane {
+    gap: 9px;
+  }
+  .yr-request .yr-btn {
+    padding-inline: 9px;
+  }
+}
+
+.yr-station {
+  text-align: center;
+}
+.yr-request {
+  grid-template-columns: minmax(0, 1fr);
+}
+.yr-request small,
+.yr-note {
+  overflow-wrap: anywhere;
+}
+
+.yr-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.yr-results .yr-track {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.yr-results small,
+.yr-request small {
+  font-size: 13px;
+  color: #72455a;
+  line-height: 1.45;
+}
+.yr-results .yr-track small {
+  display: block;
+  font-weight: 400;
+}
+.yr-station .yr-source {
+  font-size: 13px;
+  line-height: 1.25;
+  margin-top: -5px;
+}
+.yr-request small[role='alert'] {
+  color: #9d2041;
+  font-weight: 700;
+}
+.yr-request > div { min-width:0 }
+.yr-request .yr-btn { flex-shrink:0 }
