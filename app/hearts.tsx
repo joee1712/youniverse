@@ -7,8 +7,153 @@ import type { Visitor } from './content'
 import './hearts.css'
 
 type Player = Visitor & { taps?: number; tapped?: number }
+type Result = 'unsupported' | 'off' | 'blocked' | 'activate' | 'requested'
+const key = 'yh-heart-vibration'
+const feedback = 'yh:incoming-heart'
+let preference: boolean | undefined
 
-// Listen throughout the room, even if the recipient hasn't opened Two Hearts.
+function isOn() {
+  try {
+    return localStorage.getItem(key) !== 'off'
+  } catch {
+    return preference ?? true
+  }
+}
+function setPreference(value: boolean) {
+  preference = value
+  try {
+    localStorage.setItem(key, value ? 'on' : 'off')
+  } catch {
+    /* session-only preference */
+  }
+}
+
+function vibrate(test = false, count = 1): Result {
+  if (typeof navigator.vibrate !== 'function') return 'unsupported'
+  if (!test && !isOn()) return 'off'
+  if (document.hidden) return 'blocked'
+  if (navigator.userActivation?.hasBeenActive === false) return 'activate'
+  const pattern = Array.from({ length: Math.min(3, count) }, () => [170, 100, 240, 210])
+    .flat()
+    .slice(0, -1)
+  try {
+    return navigator.vibrate(test ? 450 : pattern) ? 'requested' : 'blocked'
+  } catch {
+    return 'blocked'
+  }
+}
+
+function resultText(result: Result, test: boolean) {
+  switch (result) {
+    case 'off':
+      return 'Vibration is off on this device.'
+    case 'unsupported':
+      return 'This browser does not support vibration.'
+    case 'activate':
+      return 'Tap Test vibration on this phone first.'
+    case 'blocked':
+      return 'Vibration blocked. Open this site directly and tap Test vibration.'
+    case 'requested':
+      return test
+        ? 'Test requested. No buzz? Check vibration, silent mode and Do Not Disturb.'
+        : 'Heartbeat received · vibration requested'
+  }
+}
+
+// Sound is opt-in for this open room only. Start the audio context from a user tap.
+let sound: AudioContext | null = null
+const soundState = 'yh:heartbeat-sound'
+function announceSound() {
+  window.dispatchEvent(new Event(soundState))
+}
+function quietSound() {
+  const old = sound
+  sound = null
+  if (old) {
+    old.onstatechange = null
+    void old.close().catch(() => {})
+  }
+  announceSound()
+}
+function playHeartbeat() {
+  const ctx = sound
+  if (!ctx || ctx.state !== 'running' || document.hidden) return
+  // Two rounded thumps with a midrange overtone for small phone speakers.
+  for (const [delay, pitch, level] of [
+    [0, 190, 0.32],
+    [0.22, 158, 0.26],
+  ]) {
+    const start = ctx.currentTime + delay + 0.01
+    for (const harmonic of [1, 2]) {
+      const tone = ctx.createOscillator()
+      const gain = ctx.createGain()
+      tone.type = 'sine'
+      tone.frequency.setValueAtTime(pitch * 1.42 * harmonic, start)
+      tone.frequency.exponentialRampToValueAtTime(pitch * 0.75 * harmonic, start + 0.12)
+      gain.gain.setValueAtTime(0.0001, start)
+      gain.gain.exponentialRampToValueAtTime(level / (harmonic * harmonic), start + 0.014)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.185)
+      tone.connect(gain).connect(ctx.destination)
+      tone.onended = () => {
+        tone.disconnect()
+        gain.disconnect()
+      }
+      tone.start(start)
+      tone.stop(start + 0.2)
+    }
+  }
+}
+function SoundControl() {
+  const [state, setState] = useState('off')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const sync = () => setState(sound?.state ?? 'off')
+    sync()
+    window.addEventListener(soundState, sync)
+    return () => window.removeEventListener(soundState, sync)
+  }, [])
+  async function toggle() {
+    setFailed(false)
+    if (sound?.state === 'running') {
+      quietSound()
+      return
+    }
+    try {
+      const ctx = sound ?? new AudioContext()
+      sound = ctx
+      ctx.onstatechange = announceSound
+      announceSound()
+      if (ctx.state !== 'running') await ctx.resume()
+      if (sound !== ctx) return
+      announceSound()
+      playHeartbeat()
+    } catch {
+      quietSound()
+      setFailed(true)
+    }
+  }
+  return (
+    <div>
+      <button className="tab" aria-pressed={state === 'running'} onClick={toggle}>
+        <Heart size={16} fill={state === 'running' ? 'currentColor' : 'none'} />
+        {state === 'running'
+          ? 'Heartbeat sound on'
+          : state === 'off'
+            ? 'Enable heartbeat sound'
+            : 'Resume heartbeat sound'}
+      </button>
+      <small style={{ marginTop: 8 }}>
+        {failed
+          ? 'Audio unavailable. Tap to try again.'
+          : state === 'running'
+            ? 'Listen for two beats when your partner taps. Tap to mute.'
+            : 'Tap to preview and enable sound until you reload.'}
+      </small>
+    </div>
+  )
+}
+
+// Each visible page counts only new taps. A sustained press updates pulse, not taps.
 export function usePartnerBeat(
   peer: Player | undefined,
   now: number,
@@ -17,33 +162,44 @@ export function usePartnerBeat(
   inside: boolean,
   tell: (message: string) => void,
 ) {
-  const cursor = useRef<{ me: string; count: number } | null>(null)
+  const cursor = useRef<{ me: string; count: number; pulse: number; now: number } | null>(null)
+  const visibleSince = useRef(0)
   useEffect(() => {
-    function reset() {
-      cursor.current = null
+    function resume() {
+      if (!document.hidden) visibleSince.current = performance.now()
     }
-    document.addEventListener('visibilitychange', reset)
-    return () => document.removeEventListener('visibilitychange', reset)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      document.removeEventListener('visibilitychange', resume)
+      quietSound()
+    }
   }, [])
   useEffect(() => {
     if (!now || document.hidden) return
-    const count = peer?.taps ?? 0
+    const count = peer?.taps ?? 0,
+      pulse = peer?.pulse ?? 0
     const last = cursor.current
-    cursor.current = { me, count }
-    if (!last || last.me !== me || count <= last.count || !peer?.tapped || now - peer.tapped > 7500) return
-    if (!inside) tell('Two Hearts · ' + name + ' sent you a heartbeat!')
-    try {
-      if (localStorage.getItem('yh-heart-vibration') !== 'off') {
-        const pulses = Math.min(count - last.count, 4)
-        navigator.vibrate?.(
-          Array.from({ length: pulses }, () => [80, 70, 110, 160])
-            .flat()
-            .slice(0, -1),
-        )
+    if (last && last.me === me && now < last.now) return
+    cursor.current = { me, count, pulse, now }
+    if (!last || last.me !== me || !peer) return
+    // Older room routes return only the press timestamp. Avoid buzzing on hold refreshes.
+    const legacy = typeof peer.taps !== 'number'
+    const stamp = legacy ? pulse : peer.tapped
+    const fresh = legacy
+      ? pulse > last.pulse && (!last.pulse || pulse - last.pulse > 2400)
+      : count > last.count
+    if (!fresh || !stamp || now - stamp > 7500) return
+    if (visibleSince.current && now - stamp > performance.now() - visibleSince.current + 100) return
+    const result = vibrate(false, legacy ? 1 : count - last.count)
+    if (result !== 'unsupported') window.dispatchEvent(new CustomEvent(feedback, { detail: result }))
+    if (sound?.state === 'running') {
+      try {
+        playHeartbeat()
+      } catch {
+        quietSound()
       }
-    } catch {
-      /* Visual pulses still work on unsupported devices. */
     }
+    if (!inside) tell('Two Hearts · ' + name + ' sent you a heartbeat!')
   }, [peer, now, me, name, inside, tell])
 }
 
@@ -77,6 +233,12 @@ export function Hearts({
   const [down, setDown] = useState(false)
   const [canBuzz, setCanBuzz] = useState(false)
   const [buzz, setBuzz] = useState(true)
+  const [status, showStatus] = useState('')
+  function testBuzz() {
+    setPreference(true)
+    setBuzz(true)
+    showStatus(resultText(vibrate(true), true))
+  }
   const timer = useRef<number | null>(null)
   function stop() {
     if (timer.current !== null) clearInterval(timer.current)
@@ -85,10 +247,15 @@ export function Hearts({
   }
   useEffect(() => {
     setCanBuzz(typeof navigator.vibrate === 'function')
-    setBuzz(localStorage.getItem('yh-heart-vibration') !== 'off')
+    setBuzz(isOn())
+    function report(event: Event) {
+      showStatus(resultText((event as CustomEvent<Result>).detail, false))
+    }
+    window.addEventListener(feedback, report)
     window.addEventListener('blur', stop)
     document.addEventListener('visibilitychange', stop)
     return () => {
+      window.removeEventListener(feedback, report)
       window.removeEventListener('blur', stop)
       document.removeEventListener('visibilitychange', stop)
       if (timer.current !== null) clearInterval(timer.current)
@@ -173,20 +340,35 @@ export function Hearts({
         {down ? 'Holding…' : 'Tap or hold my heart'}
       </button>
       {canBuzz ? (
-        <label>
-          <input
-            type="checkbox"
-            checked={buzz}
-            onChange={(e) => {
-              setBuzz(e.target.checked)
-              localStorage.setItem('yh-heart-vibration', e.target.checked ? 'on' : 'off')
-            }}
-          />{' '}
-          Vibrate on incoming beats
-        </label>
+        <div className="row" style={{ rowGap: 6 }}>
+          <label>
+            <input
+              type="checkbox"
+              checked={buzz}
+              onChange={(e) => {
+                const on = e.currentTarget.checked
+                setPreference(on)
+                setBuzz(on)
+                showStatus(
+                  on ? 'Tap Test vibration to check this device.' : 'Vibration is off on this device.',
+                )
+                if (!on)
+                  try {
+                    navigator.vibrate?.(0)
+                  } catch {}
+              }}
+            />{' '}
+            Vibrate on incoming beats
+          </label>
+          <button className="under" onClick={testBuzz}>
+            {buzz ? 'Test vibration' : 'Enable & test vibration'}
+          </button>
+        </div>
       ) : (
-        <small>Visual beats only · vibration unavailable</small>
+        <small>This browser does not support vibration.</small>
       )}
+      {status && canBuzz && <small role="status">{status}</small>}
+      <SoundControl />
       {children}
       <button onClick={terms} className="yh-agreement">
         <FilePenLine size={17} /> Terms &amp; Conditions
