@@ -26,6 +26,7 @@ import { Model } from './model'
 import type { World } from './world'
 import { Gift, Compass } from 'lucide-react'
 import Together from './together'
+import { MovieNight } from './play/movie'
 import { Hearts, usePartnerBeat } from './hearts'
 import { MobileSettings, useMobileRoom } from './mobile'
 import type { Page as TogetherPage } from './together/model'
@@ -379,6 +380,7 @@ export default function Room({
           ))}
         </div>
         <Together
+          movie={() => { explore(null); open('movie') }}
           me={profile}
           nick={nick}
           state={data}
@@ -473,7 +475,7 @@ export default function Room({
           </button>
         )}
         {view && (
-          <Panel title={labels[view]} key={view} exit={close} view={view}>
+          <Panel title={view === 'movie' ? 'Our Movie Night' : labels[view]} key={view} exit={close} view={view}>
             {view === 'gift' && gifts[openedGift] && (
               <div className="stack">
                 <div className="row">
@@ -706,7 +708,7 @@ export default function Room({
             {view === 'camera' && <Booth />}
             {view === 'map' && <MemoryMap profile={profile} preview={preview} />}
             {view === 'album' && <Album />}
-            {view === 'movie' && <Cinema />}
+            {view === 'movie' && (preview ? <Cinema /> : <MovieNight me={profile} looks={(data as State & {life?: import('./together/model').Snapshot}).life?.looks} />)}
             {view === 'os' && <Laptop open={open} />}
             {view === 'letters' && <Letters />}
             {view === 'music' && musicPanel}

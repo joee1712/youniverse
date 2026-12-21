@@ -1,5 +1,6 @@
 import { checkOrigin, guard, handle, local, read, reply, root, supa, visible } from '../../../server/store'
 import { join } from 'node:path'
+import { localVideo } from '../../play/bytes'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 const formats: Record<string, string> = {
@@ -58,6 +59,7 @@ export async function GET(req: Request) {
       const bytes = await readFile(join(root, 'media', key))
       const mime =
         Object.keys(formats).find((k) => formats[k] === key.split('.')[1]) || 'application/octet-stream'
+      if (mime.startsWith('video/')) return localVideo(bytes, mime, req.headers.get('range'))
       return new Response(new Uint8Array(bytes), {
         headers: { 'Content-Type': mime, 'Cache-Control': 'private, no-store' },
       })

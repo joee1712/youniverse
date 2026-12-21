@@ -20,6 +20,8 @@ import { Pixel } from './pixels'
 import { Notes, Closet, Cafe, Garden, Observatory, paper, type Info } from './activities'
 import { pages, titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
+import { Palette, Clapperboard } from 'lucide-react'
+import { Studio, Wall } from '../play/draw'
 import { Terms, TermsLink } from '../terms'
 import { OurTime, ClockLink } from './counter'
 
@@ -36,6 +38,7 @@ type Props = {
   update: (action: string, args?: object) => Promise<boolean>
   page: Page | null
   go: (page: Page | null) => void
+  movie: () => void
   otherPanel: boolean
 }
 const fallback: Snapshot = { ...emptyLife(), today: '', here: [] }
@@ -145,9 +148,10 @@ export default function Together({
   update,
   page,
   go,
+  movie,
   otherPanel,
 }: Props) {
-  const away = town || page === 'sky' || page === 'garden' || page === 'cafe'
+  const away = town || page === 'draw' || page === 'sky' || page === 'garden' || page === 'cafe'
   const mood = useMood(away)
   const data = state.life || fallback
   const [busy, setBusy] = useState(false),
@@ -241,6 +245,8 @@ export default function Together({
   const localPanel = page === 'terms' || page === 'time' || page === 'explore' || page === 'light'
   const menu = (
     <div className="ytiles">
+      <button onClick={() => go('draw')}><Palette size={25}/>Draw Together</button>
+      <button onClick={movie}><Clapperboard size={25}/>Movie Night</button>
       {pages.slice(1).map((k, i) => {
         const Icon = icons[i]
         return (
@@ -258,6 +264,9 @@ export default function Together({
         {!town && mood.scene}
         {town ? (
           <>
+            <button className="ycity dp-city" onClick={() => go('draw')} aria-label="Draw Together">
+              <Palette size={17} /> Art Studio
+            </button>
             {(['cafe', 'garden', 'sky'] as const).map((k, i) => {
               const Icon = icons[i + 4]
               return (
@@ -270,6 +279,7 @@ export default function Together({
           </>
         ) : (
           <>
+            {!preview && !page && !otherPanel && <Wall me={me} open={() => go('draw')} />}
             <button
               className="ywall"
               aria-label="Sticky Notes"
@@ -347,6 +357,8 @@ export default function Together({
               <Terms me={me} nick={nick} preview={preview} />
             ) : page === 'time' ? (
               <OurTime />
+            ) : page === 'draw' ? (
+              !preview && <Studio me={me} />
             ) : page === 'light' ? (
               mood.panel
             ) : page === 'notes' ? (
