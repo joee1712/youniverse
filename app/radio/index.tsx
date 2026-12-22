@@ -4,11 +4,14 @@ import { Radio as Antenna, Heart, Music2, Search } from 'lucide-react'
 import { useWorld } from '../model'
 import { time } from '../play/shared'
 import { Deck } from './deck'
+import { VideoDeck } from './video-deck'
 import { Walkie } from './walkie'
 import {
   station,
   audius,
   filename,
+  youtubeId,
+  watchUrl,
   direct,
   type PickResult,
   type Song,
@@ -96,12 +99,26 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
   const { mix: m, call, now, tab, online } = r
   const [allowed, allow] = useState('')
   const [active, spinning] = useState(false)
-  const song =
-    direct(m.src) || audius(m.src) ? { src: m.src, name: m.name || filename(m.src) || 'Audius' } : null
+  const video = youtubeId(m.src)
+  const [meta, setMeta] = useState({ id: '', title: '' })
+  const [folded, fold] = useState(false)
+  const song = video
+    ? { src: m.src, name: meta.id === video && meta.title ? meta.title : 'YouTube' }
+    : direct(m.src) || audius(m.src)
+      ? { src: m.src, name: m.name || filename(m.src) || 'Audius' }
+      : null
   const own = joined && m.seats[me]?.tab === tab.current
   const partner = Object.entries(m.seats).some(([key, s]) => key !== me && now() - s.seen < 25000)
   const running = m.playing && m.src === song?.src && activeUntil(m) > now()
-  const accepted = !!song && (audius(song.src) || allowed === song.src)
+  const accepted = !!song && (video || audius(song.src) || allowed === song.src)
+  const mini = !!(video && own && (!folded || running))
+  useEffect(() => {
+    if (video && own && (running || !folded)) top()
+    if (running) fold(false)
+  }, [video, own, running, folded])
+  useEffect(() => {
+    fold(false)
+  }, [m.src])
   function top() {
     const scroller = host.current?.closest('.body')
     if (scroller) scroller.scrollTop = 0
@@ -165,6 +182,7 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
   }, [joined, m, me, tab])
   async function select(src: string, info?: Song) {
     if (await control(src, 0, false, info)) {
+      fold(false)
       allow(src)
       type('')
       show('')
@@ -172,11 +190,13 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
       top()
     }
   }
-  async function choose() {
-    const raw = link.trim()
+  async function choose(value = link) {
+    const raw = value.trim()
     if (!raw || looking || busy || !own) return
     show('')
     setResults(null)
+    const id = youtubeId(raw)
+    if (id) return select(watchUrl(id))
     if (direct(raw)) return select(raw)
     searching(true)
     try {
@@ -187,7 +207,8 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
       else {
         setResults(response)
         type(response.query)
-        if (!response.songs.length) show('No matches on Audius. Try a shorter title or the artist’s name.')
+        if (!response.songs.length)
+          show('No playable match on Audius. Try a different search or a direct audio link.')
       }
     } catch (e) {
       show(e instanceof Error ? e.message : 'Try another title.')
@@ -196,7 +217,7 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
     }
   }
   return (
-    <section className="yr-pane" ref={host}>
+    <section className={'yr-pane' + (mini ? ' yr-mini' : '')} ref={host}>
       <div className={'yr-station ' + (active && own && running ? 'yr-live' : '')}>
         <div className="yr-disc">
           <Heart size={18} fill="currentColor" />
@@ -219,7 +240,31 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
         </>
       ) : (
         <>
-          {!song ? null : !accepted ? (
+          {!song ? null : video ? (
+            mini ? (
+              <VideoDeck
+                key={video}
+                id={video}
+                mix={m}
+                now={now}
+                online={online}
+                busy={busy}
+                spinning={spinning}
+                onTitle={(title) => setMeta({ id: video, title })}
+                control={(t, playing) => {
+                  void control(song.src, t, playing)
+                }}
+                finish={() => {
+                  void control(song.src, 0, false)
+                }}
+                hide={() => fold(true)}
+              />
+            ) : (
+              <button className="yr-btn yr-main" onClick={() => fold(false)}>
+                Show YouTube player
+              </button>
+            )
+          ) : !accepted ? (
             <div className="yr-note">
               <small>Shared audio from {new URL(song.src).hostname}</small>
               <button className="yr-btn" onClick={() => allow(song.src)}>
@@ -269,18 +314,36 @@ function Listen({ room: r, me, other }: { room: Room; me: string; other: string 
               />
               <button
                 className="yr-btn"
-                aria-label="Find"
+                aria-label={youtubeId(link) || direct(link) ? 'Load' : 'Find'}
                 disabled={!link.trim() || !online || busy || looking}
               >
                 <Search size={18} />
-                {looking ? '…' : 'Find'}
+                {looking ? '…' : youtubeId(link) || direct(link) ? 'Load' : 'Find'}
               </button>
             </div>
-            <small>
-              YouTube links search Audius by title. You can also paste an Audius link or a direct audio file.
-            </small>
+            <small>Paste a YouTube link to play that video, or type a song name to search Audius.</small>
             {message && <small role="alert">{message}</small>}
           </form>
+          {!!results?.suggestions?.length && (
+            <section className="yr-results" aria-label="Other searches">
+              <small>Search again by artist or title</small>
+              {results.suggestions.map((q) => (
+                <button
+                  className="yr-btn"
+                  type="button"
+                  key={q}
+                  disabled={busy || looking || !online}
+                  onClick={() => {
+                    type(q)
+                    void choose(q)
+                  }}
+                >
+                  <Search size={16} />
+                  <bdi style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{q}</bdi>
+                </button>
+              ))}
+            </section>
+          )}
           {results && results.songs.length > 0 && (
             <section className="yr-results" aria-label="Audius results">
               <small role="status">

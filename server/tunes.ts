@@ -1,5 +1,5 @@
 // Only fetch metadata from known providers. Playback always uses an audio source.
-import { youtubeId, streamUrl, type PickResult, type Song } from '../app/radio/shared'
+import { youtubeId, watchUrl, streamUrl, type PickResult, type Song } from '../app/radio/shared'
 import { Failure } from './store'
 const root = 'https://api.audius.co/v1'
 const unavailable = () => new Failure('This track is not available. Search by song or artist instead.', 422)
@@ -56,28 +56,97 @@ function simpler(title: string) {
     .trim()
     .slice(0, 120)
 }
-function words(s: string) {
-  return (
-    s
-      .toLowerCase()
-      .normalize('NFKC')
-      .replace(/[أإآ]/g, 'ا')
-      .match(/[\p{L}\p{N}]+/gu) || []
-  ).filter((w) => w.length > 1)
+function normalizeWords(s: string) {
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u0640\u064b-\u065f\u0670]/g, '')
+    .replace(/[آإأٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 }
-async function search(q: string) {
-  const data = await json(root + '/tracks/search?query=' + encodeURIComponent(q) + '&limit=12')
-  if (!Array.isArray(data.data)) throw new Error()
-  const items: Song[] = data.data.flatMap(parse)
-  const terms = words(q)
-  const score = (s: Song) => {
-    const tokens = words(s.name + ' ' + s.artist)
-    return terms.filter((w) => tokens.includes(w)).length
+function variants(title: string) {
+  const clean = simpler(title)
+    .replace(/[\u0640\u064b-\u065f\u0670]/g, '')
+    .trim()
+  const sections = clean
+    .split(/\s*[|｜•]\s*/)
+    .map((s) => s.trim())
+    .filter(
+      (s) => !!s && !/^(?:19|20)\d\d$|^(official|video|audio|lyrics?|كلمات|فيديو|كليب)(?:\s|$)/i.test(s),
+    )
+  const compact = sections.length ? sections : [clean || title]
+  const titles: string[] = [],
+    artists: string[] = []
+  for (const section of compact) {
+    const pieces = section
+      .split(/\s+[-–—:]\s+|\s*[–—]\s*|(?<=\p{Script=Arabic})-+(?=\p{Script=Arabic})/u)
+      .map((v) => v.trim())
+      .filter(Boolean)
+    if (pieces.length >= 2) {
+      artists.push(pieces[0])
+      titles.push(pieces[1])
+    } else if (pieces.length) titles.push(pieces[0])
   }
-  return items
-    .filter((s) => !terms.length || score(s) > 0)
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 6)
+  return { titles: [...new Set(titles)].slice(0, 2), artists: [...new Set(artists)].slice(0, 2), compact }
+}
+function score(q: string, text: string) {
+  const target = normalizeWords(text),
+    needle = normalizeWords(q)
+  if (!target || !needle) return 0
+  if (target === needle) return 6
+  if ((' ' + target + ' ').includes(' ' + needle + ' ')) return 5
+  const flat = needle.replaceAll(' ', '')
+  if (flat.length >= 5 && target.replaceAll(' ', '').includes(flat)) return 4
+  const terms = needle.split(' ').filter((t) => t.length > 1)
+  const available = new Set(target.split(' '))
+  const hits = terms.filter((w) => available.has(w)).length
+  return terms.length > 1 && hits >= Math.ceil(terms.length * 0.65) ? 2 : 0
+}
+async function search(q: string): Promise<Song[]> {
+  const data = await json(root + '/tracks/search?query=' + encodeURIComponent(q) + '&limit=12', 6800)
+  if (!Array.isArray(data.data)) throw new Error()
+  return data.data.flatMap(parse)
+}
+async function matches(query: string, origin: string): Promise<PickResult> {
+  const { titles, artists, compact } = variants(query)
+  const requests = new Set<string>(),
+    found = new Map<string, Song>()
+  const priority = new Map<string, number>()
+  let failures = 0
+  async function batch(parts: string[]) {
+    const todo = [...new Set(parts)]
+      .filter((v) => v && normalizeWords(v) && !requests.has(v))
+      .slice(0, 4 - requests.size)
+    const jobs = todo.map((q) => {
+      requests.add(q)
+      return search(q)
+    })
+    for (const result of await Promise.allSettled(jobs)) {
+      if (result.status === 'rejected') {
+        failures++
+        continue
+      }
+      for (const song of result.value) {
+        const text = song.name + ' ' + song.artist
+        const titleRank = Math.max(0, ...titles.map((q) => score(q, artists.length ? song.name : text)))
+        if (!titleRank) continue
+        const artistRank = Math.max(0, ...artists.map((q) => score(q, text)))
+        found.set(song.src, song)
+        priority.set(song.src, titleRank * 10 + artistRank)
+      }
+    }
+  }
+  await batch(titles)
+  if (!found.size) {
+    const alternate = titles.map((t) => t.replace(/^ما(?=[\u0621-\u064a]{3,})/, 'ما ').trim())
+    await batch([...alternate, ...compact, ...artists])
+  }
+  if (!found.size && failures) throw new Failure('Some searches timed out. Please try again.', 503)
+  const songs = [...found.values()].sort((a, b) => priority.get(b.src)! - priority.get(a.src)!).slice(0, 6)
+  const suggestions = [...new Set([...artists, ...titles])].filter((s) => s !== query)
+  return { songs, query, origin, exact: false, suggestions: songs.length ? [] : suggestions }
 }
 let latestMB = 0
 async function spotifyTitle(id: string) {
@@ -100,17 +169,12 @@ export async function tunes(raw: string): Promise<PickResult> {
   let query = input,
     origin = ''
   if (youtube) {
-    try {
-      const watch = 'https://www.youtube.com/watch?v=' + youtube
-      const meta = await json(
-        'https://www.youtube.com/oembed?url=' + encodeURIComponent(watch) + '&format=json',
-        5500,
-      )
-      if (!meta.title) throw unavailable()
-      origin = 'YouTube'
-      query = simpler(meta.title)
-    } catch {
-      throw new Failure('Couldn’t read the YouTube title. Try typing the song name.', 422)
+    const src = watchUrl(youtube)
+    return {
+      songs: [{ src, name: 'YouTube', artist: '', seconds: 0 }],
+      query: '',
+      origin: 'YouTube',
+      exact: true,
     }
   } else if (/^(?:[a-z][a-z\d+.\-]*:|www\.|(?:[\w.-]+\.)+[a-z]{2,}\/)/i.test(input)) {
     const url = URL.parse(input.includes('://') ? input : 'https://' + input)
@@ -143,14 +207,5 @@ export async function tunes(raw: string): Promise<PickResult> {
   }
   query = query.trim().slice(0, 120)
   if (!query) throw unavailable()
-  try {
-    let songs = await search(query)
-    if (origin && !songs.length) {
-      const parts = query.split(/\s+[-–—|]\s+/)
-      if (parts.length > 1 && parts[1].trim()) songs = await search(parts[1].trim())
-    }
-    return { songs, query, origin, exact: false }
-  } catch {
-    throw new Failure('Audius is not responding. Try again or paste a direct audio link.', 503)
-  }
+  return matches(query, origin)
 }

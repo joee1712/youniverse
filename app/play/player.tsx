@@ -4,7 +4,7 @@ import { Play, Pause, RotateCcw, RotateCw } from 'lucide-react'
 import { position, time, until, lease, currentFilm, type Night } from './shared'
 import type { usePlay } from './use-play'
 
-type YouTube = {
+export type YouTube = {
   playVideo: () => void
   pauseVideo: () => void
   seekTo: (t: number, seekAhead: boolean) => void
@@ -15,7 +15,7 @@ type YouTube = {
 }
 type API = { Player: new (el: HTMLElement, config: object) => YouTube }
 let loading: Promise<API> | undefined
-function youtube() {
+export function youtube() {
   const w = window as Window & { YT?: API; onYouTubeIframeAPIReady?: () => void }
   if (w.YT?.Player) return Promise.resolve(w.YT)
   if (loading) return loading

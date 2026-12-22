@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { profiles } from '../app/content'
-import { emptyMix, position, activeUntil, station, direct, audius, filename, type Signal } from '../app/radio/shared'
+import { emptyMix, position, activeUntil, station, direct, audius, filename, youtubeId, watchUrl, type Signal } from '../app/radio/shared'
 import { tunes } from './tunes'
 import { Failure, visible, read } from './store'
 import { load, change } from './play-store'
@@ -113,8 +113,11 @@ export async function radio({ profile: me, action: a }: RequestData) {
       throw new Failure('Join the listening room first.', 409)
     return tunes(a.query)
   }
-  if (a.type === 'control' && !direct(a.src) && !audius(a.src))
-    throw new Failure('Choose a new audio track.', 400)
+  if (a.type === 'control') {
+    const id = youtubeId(a.src)
+    if (id) a.src = watchUrl(id)
+    else if (!direct(a.src) && !audius(a.src)) throw new Failure('Choose a valid song link.', 400)
+  }
   const row =
     a.type === 'poll'
       ? (await load('radio', emptyMix))!
@@ -144,7 +147,7 @@ export async function radio({ profile: me, action: a }: RequestData) {
             if (d.serial !== a.serial) throw new Failure('The track just changed. Try again.', 409)
             Object.assign(d, {
               src: a.src,
-              name: audius(a.src) ? a.name || (a.src === d.src && d.name) || 'Audius' : filename(a.src),
+              name: youtubeId(a.src) ? a.name || (a.src === d.src && d.name) || 'YouTube' : audius(a.src) ? a.name || (a.src === d.src && d.name) || 'Audius' : filename(a.src),
               artist: audius(a.src) ? a.artist ?? (a.src === d.src ? d.artist || '' : '') : '',
               elapsed: a.elapsed,
               playing: a.playing,

@@ -346,3 +346,35 @@
 }
 .yr-request > div { min-width:0 }
 .yr-request .yr-btn { flex-shrink:0 }
+
+/* Keep all controls and the record outside the video viewport. */
+.yr-root:has(.yr-mini) nav { position:static; box-shadow:none }
+.yr-mini { gap:9px }
+.yr-mini .yr-station {
+  grid-template-columns:64px minmax(0,1fr);
+  align-items:center;
+  padding:14px 12px 17px;
+  column-gap:12px;
+  row-gap:4px;
+}
+.yr-mini .yr-disc { grid-row:1 / 3; width:58px; height:58px }
+.yr-mini .yr-station b {
+  line-height:1.25;
+  font-size:16px;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.yr-mini .yr-station small {font-size:13px}
+.yr-screen {
+  width:200px;
+  height:200px;
+  justify-self:center;
+  background:#211329;
+  box-shadow:0 0 0 4px #432643,0 5px 0 4px #2b1832;
+  margin:6px auto 8px;
+}
+.yr-screen iframe {display:block;width:200px;height:200px;border:0}
+.yr-mini .yr-seek {min-height:34px}
+.yr-mini .yr-actions .yr-link {font-size:14px}

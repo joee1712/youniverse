@@ -20,6 +20,8 @@ export function youtubeId(value: string): string {
   }
 }
 
+export const watchUrl = (id: string) => 'https://www.youtube.com/watch?v=' + id
+
 function web(raw: string) {
   try {
     const url = new URL(raw.trim())
@@ -46,7 +48,13 @@ export function direct(raw: string) {
   )
 }
 export type Song = { src: string; name: string; artist: string; seconds: number }
-export type PickResult = { songs: Song[]; query: string; origin: string; exact: boolean }
+export type PickResult = {
+  songs: Song[]
+  query: string
+  origin: string
+  exact: boolean
+  suggestions?: string[]
+}
 export const streamUrl = (id: string) => 'https://api.audius.co/v1/tracks/' + id + '/stream'
 export const audius = (src: string) =>
   /^https:\/\/api\.audius\.co\/v1\/tracks\/[a-zA-Z0-9_-]{3,32}\/stream$/.test(src)
@@ -85,7 +93,9 @@ export async function send<T>(profile: string, action: object, leaving = false):
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profile, action }),
     keepalive: leaving,
-    signal: leaving ? undefined : AbortSignal.timeout('type' in action && action.type === 'lookup' ? 24000 : 12000),
+    signal: leaving
+      ? undefined
+      : AbortSignal.timeout('type' in action && action.type === 'lookup' ? 24000 : 12000),
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Connection interrupted. Please reconnect.')
