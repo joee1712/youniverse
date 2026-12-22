@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Play, Pause } from 'lucide-react'
+import { Heart, Play, Pause } from 'lucide-react'
 import { youtube, type YouTube } from '../play/player'
 import { time } from '../play/shared'
 import { activeUntil, position, watchUrl, type Mix } from './shared'
@@ -35,6 +35,8 @@ export function VideoDeck(props: Props) {
     [locked, lock] = useState(false),
     [error, fail] = useState('')
   const [retry, reload] = useState(0)
+  const [videoVisible, showVideo] = useState(false)
+  const cover = !videoVisible && !error
   const run = mix.playing && mix.src === watchUrl(id) && activeUntil(mix) > now()
   const latest = useRef(props)
   latest.current = props
@@ -291,7 +293,16 @@ export function VideoDeck(props: Props) {
   }
   return (
     <>
-      <div ref={holder} className="yr-screen" />
+      <div className={'yr-turntable' + (cover ? ' yr-record-view' : '')}>
+        <div ref={holder} className="yr-screen" inert={cover} />
+        {cover && (
+          <div className="yr-sleeve" aria-hidden="true">
+            <div className="yr-disc">
+              <Heart size={27} fill="currentColor" />
+            </div>
+          </div>
+        )}
+      </div>
       {error ? (
         <div role="alert" className="yr-note">
           {error}
@@ -358,7 +369,12 @@ export function VideoDeck(props: Props) {
           {run ? <Pause size={17} /> : <Play size={17} />}
           {run ? 'Pause' : 'Play'}
         </button>
-        {!run && (
+        {!error && (
+          <button className="yr-link" onClick={() => showVideo((value) => !value)}>
+            {cover ? 'Show video' : 'Show record'}
+          </button>
+        )}
+        {!run && !cover && (
           <button className="yr-link" disabled={busy} onClick={props.hide}>
             Hide player
           </button>

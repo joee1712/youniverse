@@ -347,7 +347,7 @@
 .yr-request > div { min-width:0 }
 .yr-request .yr-btn { flex-shrink:0 }
 
-/* Keep all controls and the record outside the video viewport. */
+/* Compact radio */
 .yr-root:has(.yr-mini) nav { position:static; box-shadow:none }
 .yr-mini { gap:9px }
 .yr-mini .yr-station {
@@ -378,3 +378,57 @@
 .yr-screen iframe {display:block;width:200px;height:200px;border:0}
 .yr-mini .yr-seek {min-height:34px}
 .yr-mini .yr-actions .yr-link {font-size:14px}
+
+/* Record view for the radio only. Video and record share a single grid cell. */
+.yr-mini .yr-turntable {
+  grid-row: 1;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  justify-items: center;
+  align-items: center;
+  min-width: 0;
+  border-radius: 16px 16px 0 0;
+  background: radial-gradient(ellipse at top, #70406a, #35203f 90%);
+  box-shadow: inset 0 2px #925571;
+  padding: 12px 0 8px;
+}
+.yr-mini > .yr-station {
+  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr);
+  background: #35203f;
+  border-radius: 0 0 16px 16px;
+  box-shadow: inset 0 -5px #21102b;
+  padding: 8px 14px 17px;
+  margin-top: -10px;
+  row-gap: 6px;
+}
+.yr-mini > .yr-station > .yr-disc { display:none }
+.yr-mini > .yr-station b { font-size: clamp(15px, 4.2vw, 18px) }
+.yr-mini .yr-turntable .yr-screen,
+.yr-mini .yr-sleeve { grid-area: 1 / 1 }
+.yr-mini .yr-turntable .yr-screen { margin: 0; box-shadow:none }
+.yr-mini .yr-sleeve {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #ffedc8;
+  background: radial-gradient(ellipse at top, #70406a, #35203f 90%) center -12px / 100% calc(100% + 20px) no-repeat, #35203f;
+}
+.yr-mini .yr-sleeve .yr-disc {
+  grid-row: auto;
+  width: 172px;
+  height: 172px;
+  background:
+    radial-gradient(circle, #f28ca3 0 24%, #ffb4bc 24.4% 25%, #26152e 26% 29%, transparent 30%),
+    conic-gradient(from 24deg, transparent 0deg, #ffe6ed28 35deg, transparent 68deg 185deg, #ffdae42b 218deg, transparent 250deg),
+    repeating-radial-gradient(circle, #241329 0 4px, #453049 5px 6px);
+  box-shadow: 0 0 0 3px #1d1025, 0 0 0 5px #865378, 0 0 20px #1e0b2680;
+  animation: yr-spin 6s linear infinite paused;
+}
+.yr-mini > .yr-live ~ .yr-record-view .yr-disc { animation-play-state: running }
+@media (prefers-reduced-motion: reduce) {
+  .yr-mini .yr-sleeve .yr-disc { animation:none }
+}
