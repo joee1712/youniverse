@@ -8,7 +8,7 @@ const hints: Record<Phase, string> = {
   idle: 'Paste a Google Maps link or coordinates, or tap the map.',
   looking: 'Finding this place…',
   ok: 'Heart moved. Check the pin before saving.',
-  center: 'This link shows the map center. Tap the map to adjust the heart.',
+  center: 'Approximate pin. Check the heart and tap the map to adjust it.',
   bad: 'Couldn’t find a pin. Share a single place, paste latitude, longitude or tap the map.',
   offline: 'Couldn’t open the short link. Try again or paste coordinates.',
 }

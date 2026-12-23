@@ -19,7 +19,9 @@ import {
 import { Sprite, Spark, Logo } from './art'
 import { send, labels, profiles, type View, type State } from './content'
 import { Booth } from './booth'
-import { Album, Cinema, Letters, Laptop, MusicButton, Wish } from './extras'
+import { Album } from './books/album'
+import { Journal } from './books/journal'
+import { Cinema, Letters, Laptop, MusicButton, Wish } from './extras'
 import { MemoryMap } from './map'
 
 import { Model } from './model'
@@ -742,7 +744,8 @@ export default function Room({
             )}
             {view === 'camera' && <Booth />}
             {view === 'map' && <MemoryMap profile={profile} preview={preview} />}
-            {view === 'album' && <Album />}
+            {view === 'album' && <Album profile={profile} preview={preview} map={() => open('map')} />}
+            {view === 'journal' && <Journal key={profile} profile={profile} preview={preview} />}
             {view === 'movie' && (preview ? <Cinema /> : <MovieNight me={profile} looks={(data as State & {life?: import('./together/model').Snapshot}).life?.looks} />)}
             {view === 'os' && <Laptop open={open} />}
             {view === 'letters' && <Letters />}

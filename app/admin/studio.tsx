@@ -3,7 +3,6 @@ import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   House,
   Building2,
-  Images,
   Film,
   Mail,
   MapPin,
@@ -41,7 +40,6 @@ import './studio.css'
 const sections = [
   ['room', 'الأوضة', House],
   ['city', 'المدينة', Building2],
-  ['photos', 'ألبوم الصور', Images],
   ['films', 'السينما', Film],
   ['letters', 'الجوابات', Mail],
   ['pins', 'خريطة الذكريات', MapPin],
@@ -341,15 +339,13 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
     })
   }
   function collection(
-    key: 'photos' | 'films' | 'letters' | 'gifts',
+    key: 'films' | 'letters' | 'gifts',
     titles: string[],
     children: ReactNode,
     images?: string[],
   ) {
     const add = () => {
-      const now = Date.now()
       edit((d) => {
-        if (key === 'photos') d.photos.unshift({ file: now, caption: '', src: '' })
         if (key === 'films') d.films.unshift({ name: 'فيديو جديد', src: '', poster: '' })
         if (key === 'letters') d.letters.unshift(['you miss me', ''])
         if (key === 'gifts') d.gifts.unshift({ title: 'هدية ليكي', note: '', image: '', when: '' })
@@ -358,7 +354,6 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
     }
     const remove = () => {
       edit((d) => {
-        if (key === 'photos') for (const p of d.pins) if (p.photo === d.photos[current].file) p.photo = null
         d[key].splice(current, 1)
       })
       pick(Math.max(0, current - 1))
@@ -376,8 +371,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
       </ListEdit>
     )
   }
-  const photo = w.photos[current],
-    film = w.films[current],
+  const film = w.films[current],
     letter = w.letters[current],
     gift = w.gifts[current]
   return (
@@ -627,43 +621,6 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                   </section>
                 </>
               )}
-              {tab === 'photos' &&
-                collection(
-                  'photos',
-                  w.photos.map((p) => p.caption),
-                  photo && (
-                    <>
-                      {photo.src && <img className="mediaY" src={photo.src} alt="معاينة الصورة" />}
-                      {upload('رفع صورة', (src) =>
-                        edit((d) => {
-                          d.photos[current].src = src
-                        }),
-                      )}
-                      <Field
-                        label="رابط الصورة"
-                        max={2048}
-                        value={photo.src}
-                        on={(v) =>
-                          edit((d) => {
-                            d.photos[current].src = v
-                          })
-                        }
-                      />
-                      <Field
-                        label="الكابشن"
-                        multi
-                        max={500}
-                        value={photo.caption}
-                        on={(v) =>
-                          edit((d) => {
-                            d.photos[current].caption = v
-                          })
-                        }
-                      />
-                    </>
-                  ),
-                  w.photos.map((p) => p.src),
-                )}
               {tab === 'films' &&
                 collection(
                   'films',
@@ -754,7 +711,7 @@ export default function Studio({ initial, local }: { initial: Edition; local: bo
                 <div className="edCard edStack">
                   <p>
                     ضيف مكان أو عدّل العلامات الأساسية. بعد حفظ العلامة، احفظ المسودة أو انشرها. الأماكن اللي
-                    بتضيفوها من الأوضة نفسها بتتسجل مباشرة في الخريطة المشتركة.
+                    بتضيفوها من الأوضة نفسها بتتسجل مباشرة في الخريطة المشتركة. أي ذكرى عليها صورة بتظهر تلقائي في ألبوم الصور.
                   </p>
                   <div dir="ltr">
                     <MemoryMap

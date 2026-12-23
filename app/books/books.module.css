@@ -1,0 +1,249 @@
+:global(.body):has(> .book) {
+  padding: clamp(12px, 3vw, 20px);
+}
+.book {
+  color: #462a48;
+  direction: ltr;
+}
+.cover {
+  margin: 0 0 7px;
+  padding: 8px 10px 13px 16px;
+  border: 2px solid #50263e;
+  background: linear-gradient(90deg, #673455 4px, #8a435e 6px, #bc5c74 20px, #a8506b);
+  border-radius: 9px 19px 19px 9px;
+  box-shadow:
+    inset 0 2px #ffc6a988,
+    0 4px 0 #50263e,
+    0 9px 10px #6b2e4a25;
+}
+.sheet {
+  position: relative;
+  padding: 24px clamp(12px, 4vw, 24px) 22px clamp(24px, 6vw, 34px);
+  border-radius: 3px 12px 12px 3px;
+  text-align: center;
+  background: linear-gradient(90deg, #e6cab1, #fff4db 5%, #fffaf0 13%, #fffaec 97%, #f5dec0);
+  box-shadow:
+    0 2px #d3aa90,
+    0 4px #fff1c9,
+    1px 6px #c59b83,
+    1px 8px #fbe9c7;
+  animation: leaf 0.25s ease-out;
+  transform-origin: left center;
+}
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: 11px auto 8px -14px;
+  width: 29px;
+  pointer-events: none;
+  background:
+    linear-gradient(
+        180deg,
+        transparent 9px,
+        #502840 9px,
+        #ffedd4 11px,
+        #de9684 13px,
+        #75425a 15px,
+        transparent 16px
+      )
+      left top / 23px 45px repeat-y,
+    radial-gradient(circle at 22px 13px, #5a3049 5px, #d1a885 5.5px, transparent 7px) left top / 29px 45px
+      repeat-y;
+}
+.ribbon {
+  position: absolute;
+  top: -7px;
+  right: 12px;
+  width: 22px;
+  height: 38px;
+  background: linear-gradient(90deg, #b94062, #ed7793 65%, #cc426d);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  color: #fff1d7;
+  padding-top: 6px;
+}
+.date,
+.byline,
+.byline strong,
+.byline small,
+.nav,
+.nav button,
+.print .glass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.date {
+  margin: 0 13px 10px;
+  color: #91415c;
+  font-size: 14px;
+  font-weight: 700;
+}
+.title {
+  font-size: clamp(20px, 5vw, 26px);
+  line-height: 1.35;
+}
+.caption,
+.ink,
+.issue p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.caption {
+  margin-top: 6px;
+  line-height: 1.65;
+}
+.print {
+  width: 100%;
+  margin: 22px auto 2px;
+  display: block;
+  padding: 7px 7px 16px;
+  background: #fff;
+  border: 1px solid #e7d9c9;
+  position: relative;
+  transform: rotate(-1.4deg);
+  box-shadow: 1px 4px 8px #5a33433a;
+}
+.print::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 34%;
+  width: 32%;
+  height: 20px;
+  background: repeating-linear-gradient(115deg, #f5b8a6bf 0 7px, #ffe0cbbf 7px 12px);
+  transform: rotate(4deg);
+}
+.print img {
+  width: 100%;
+  max-height: min(40dvh, 380px);
+  object-fit: contain;
+  display: block;
+  background: #f7f2ec;
+}
+.print[aria-pressed='true'] {
+  transform: none;
+}
+.print[aria-pressed='true'] img {
+  max-height: none;
+}
+.print .glass {
+  position: absolute;
+  bottom: 21px;
+  right: 12px;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: #352139cf;
+  color: #fff3de;
+}
+.nav {
+  gap: 16px;
+  padding: 9px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nav button {
+  border: 2px solid #66364d;
+  color: #552644;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  background: #ffdcc0;
+  box-shadow: 0 2px #633047;
+}
+.nav button:disabled {
+  opacity: 0.38;
+}
+.part {
+  margin-top: 12px;
+  min-width: 0;
+}
+.byline {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.byline strong {
+  font-size: 14px;
+  color: #803552;
+  border-radius: 4px;
+  background: #ffdbdf;
+  padding: 3px 9px;
+}
+.part + .part strong {
+  color: #32605e;
+  background: #cce9db;
+}
+.byline small {
+  color: #71465a;
+  font-size: 13px;
+}
+.ink,
+.part textarea.pen {
+  margin: 6px 0 0;
+  min-height: 62px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  text-align: start;
+  background: repeating-linear-gradient(transparent 0 29px, #bfa8ae87 29px 30px);
+  padding: 0 4px;
+  line-height: 30px;
+  font-size: 17px;
+  display: block;
+  resize: vertical;
+  outline-offset: 2px;
+}
+.part textarea.pen {
+  min-height: 120px;
+  max-height: 38dvh;
+}
+.pen:focus-visible {
+  outline: 2px solid #f1a5aa;
+  border-radius: 4px;
+}
+.pen::placeholder,
+.ink em {
+  color: #886e76;
+  font-size: 15px;
+}
+.issue {
+  color: #912549;
+  font-size: 15px;
+  padding: 10px;
+  margin: 8px auto;
+  border: 1px solid #db9694;
+  background: #ffe3d9;
+  border-radius: 10px;
+}
+.issue button {
+  text-decoration: underline;
+  min-height: 38px;
+}
+.book + button {
+  margin: 10px auto 3px;
+}
+@keyframes leaf {
+  from {
+    transform: perspective(760px) rotateY(-12deg);
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+.print .crop {
+  display: block;
+  overflow: auto;
+  max-height: 55dvh;
+  overscroll-behavior: contain;
+}
+.print[aria-pressed='true'] .crop img {
+  width: 165%;
+}
+.print[aria-pressed='true'] {
+  touch-action: pan-x pan-y;
+}

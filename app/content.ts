@@ -10,6 +10,7 @@ export const labels = {
   guest: 'Choose your profile',
   vase: 'Flower Shop',
   album: 'Our Photos',
+  journal: 'Our Notebook',
   letters: 'Open When',
   movie: 'Our Cinema',
   cat: 'Pet the cat',

@@ -4,6 +4,7 @@ import { Place, send } from './content'
 import { useWorld } from './model'
 import { prepareMapPhoto, saveMapPhoto } from './map-image'
 import styles from './map-photo.module.css'
+import { memoryPhoto } from './books/photograph'
 import { useMapLink } from './map-link-field'
 
 const empty: Place = { title: '', note: '', stamp: '', lat: 31, lng: 29, photo: null }
@@ -32,13 +33,7 @@ export function MemoryMap({
 }) {
   const { photos: pictures, pins: fixed } = useWorld()
   const coast = fixed[0] || empty
-  const picture = (place: Place) =>
-    place.mapImage
-      ? '/api/map-photo?scope=' +
-        (place.id && place.id < 0 ? 'studio' : 'shared') +
-        '&id=' +
-        encodeURIComponent(place.mapImage)
-      : pictures.find((p) => p.file === place.photo)?.src
+  const picture = (place: Place) => memoryPhoto(place, pictures)
 
   const [pins, setPins] = useState<Place[]>([]),
     [selected, select] = useState<Place>(coast),
@@ -384,8 +379,7 @@ export function MemoryMap({
               value={draft.note}
               onChange={(e) => edit({ ...draft, note: e.target.value })}
             />
-            <div className={'pair ' + styles.pair}>
-              <label>
+            <label>
                 Date
                 <input
                   type="date"
@@ -393,29 +387,6 @@ export function MemoryMap({
                   onChange={(e) => edit({ ...draft, stamp: e.target.value })}
                 />
               </label>
-              <label>
-                From our album
-                <select
-                  value={attachment || draft.mapImage ? 'device' : draft.photo || ''}
-                  onChange={(e) => {
-                    clearFile()
-                    edit({ ...draft, photo: Number(e.target.value) || null, mapImage: null })
-                  }}
-                >
-                  <option value="">No photo</option>
-                  {(attachment || draft.mapImage) && (
-                    <option disabled value="device">
-                      Uploaded photo
-                    </option>
-                  )}
-                  {pictures.map((p, i) => (
-                    <option key={p.file} value={p.file}>
-                      {i + 1} · {p.caption}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
             <div className={styles.picker}>
               {image && <img className={styles.preview} alt="Memory preview" src={image} />}
               <input
@@ -446,7 +417,7 @@ export function MemoryMap({
                   Remove photo
                 </button>
               )}
-              <small>Uploads stay on this map. Your album stays the same.</small>
+              <small>Photos you save here also appear in Our Photos.</small>
             </div>
             {notice && (
               <small role="alert" style={{ color: '#9c2654' }}>

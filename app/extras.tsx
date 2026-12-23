@@ -3,8 +3,6 @@ import { View, labels } from './content'
 import { useWorld } from './model'
 import { Sprite } from './art'
 import {
-  ChevronLeft,
-  ChevronRight,
   Heart,
   Play,
   Volume2,
@@ -19,57 +17,6 @@ import {
   Home,
   Inbox,
 } from 'lucide-react'
-export function Album() {
-  const { photos: pictures } = useWorld()
-  const [i, set] = useState(0),
-    [zoom, full] = useState(false),
-    [err, fail] = useState(false)
-  if (!pictures.length) return <p>No photos yet.</p>
-  const pic = pictures[i]
-  function nav(n: number) {
-    fail(false)
-    set((i + n + pictures.length) % pictures.length)
-  }
-  return (
-    <div className="stack">
-      <button
-        className={'photo ' + (zoom ? 'wide' : '')}
-        onClick={() => full(!zoom)}
-        aria-label="Toggle full photo"
-      >
-        {err ? (
-          <span>Photo unavailable</span>
-        ) : (
-          <img onError={() => fail(true)} src={pic.src} alt={pic.caption} />
-        )}
-      </button>
-      <b dir="auto">{pic.caption}</b>
-      <div className="row">
-        <button className="tab" onClick={() => nav(-1)} aria-label="Previous photo">
-          <ChevronLeft />
-        </button>
-        <small>
-          {i + 1} / {pictures.length}
-        </small>
-        <button className="tab" onClick={() => nav(1)} aria-label="Next photo">
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="thumbs">
-        {pictures.map((p, k) => (
-          <button
-            className={k === i ? 'current' : ''}
-            key={p.file}
-            onClick={() => nav(k - i)}
-            aria-label={'Photo ' + (k + 1)}
-          >
-            <img src={p.src} alt="" loading="lazy" />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 export function Cinema() {
   const { films: movies } = useWorld()
   const [i, set] = useState(0),
