@@ -4,6 +4,7 @@ import { Place, send } from './content'
 import { useWorld } from './model'
 import { prepareMapPhoto, saveMapPhoto } from './map-image'
 import styles from './map-photo.module.css'
+import { useMapLink } from './map-link-field'
 
 const empty: Place = { title: '', note: '', stamp: '', lat: 31, lng: 29, photo: null }
 const world = (lat: number, lng: number, z: number) => {
@@ -57,6 +58,11 @@ export function MemoryMap({
   const [preparing, prepare] = useState(false)
   const [notice, report] = useState('')
   const locked = pending || preparing
+  const maps = useMapLink(({ lat, lng }) => {
+    edit((current) => current && { ...current, lat, lng })
+    move({ lat, lng })
+    zoom(16)
+  })
   const image = draft && (attachment ? thumbnail : picture(draft))
   useEffect(() => {
     if (!attachment) {
@@ -86,6 +92,7 @@ export function MemoryMap({
     }
   }
   const db = async (action: string) => {
+    if (action === 'save' && maps.blocked) return
     if (action !== 'places' && (locked || preview)) return
     report('')
     setPending(true)
@@ -159,6 +166,7 @@ export function MemoryMap({
     }
   }
   const focus = (p: Place) => {
+    maps.reset()
     clearFile()
     select(p)
     move({ lat: p.lat, lng: p.lng })
@@ -203,6 +211,7 @@ export function MemoryMap({
         onPointerUp={(e) => {
           if (!drag.current) return
           if (!drag.current.moved && draft && !locked) {
+            maps.reset()
             const b = e.currentTarget.getBoundingClientRect()
             edit({ ...draft, ...location(left + e.clientX - b.left, top + e.clientY - b.top, z) })
           }
@@ -331,7 +340,7 @@ export function MemoryMap({
             style={{ width: '100%', minWidth: 0, margin: 0, padding: 0, border: 0 }}
             disabled={locked}
           >
-            <b>Tap the map to place the heart</b>
+            {maps.field}
             <input
               aria-label="Place name"
               placeholder="Place name"
@@ -345,16 +354,20 @@ export function MemoryMap({
                 <label key={k}>
                   {k === 'lat' ? 'Latitude' : 'Longitude'}
                   <input
-                    key={draft[k]}
+                    key={maps.version + '-' + draft[k]}
                     required
                     step="any"
                     type="number"
                     min={k === 'lat' ? -85 : -180}
                     max={k === 'lat' ? 85 : 180}
                     defaultValue={draft[k].toFixed(6)}
+                    onChange={() => maps.reset()}
                     onBlur={(e) => {
                       if (e.target.validity.valid) {
-                        const point = { ...draft, [k]: Number(e.target.value) }
+                        const value = Number(e.target.value)
+                        if (value === Number(draft[k].toFixed(6))) return
+                        maps.reset()
+                        const point = { ...draft, [k]: value }
                         edit(point)
                         move({ lat: point.lat, lng: point.lng })
                       }
@@ -441,7 +454,7 @@ export function MemoryMap({
               </small>
             )}
             <div className="row">
-              <button className="primary" disabled={!draft.title.trim() || locked || preview}>
+              <button className="primary" disabled={!draft.title.trim() || locked || preview || maps.blocked}>
                 <MapPin size={18} />
                 {pending ? 'Saving…' : 'Save memory'}
               </button>
@@ -449,6 +462,7 @@ export function MemoryMap({
                 type="button"
                 className="secondary"
                 onClick={() => {
+                  maps.reset()
                   clearFile()
                   edit(null)
                 }}

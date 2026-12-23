@@ -1,0 +1,50 @@
+.box {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  text-align: left;
+}
+.box label {
+  display: block;
+  min-width: 0;
+}
+.box label span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  margin-bottom: 5px;
+}
+.box label input[type='text'] {
+  font-size: 16px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 44px;
+  text-overflow: ellipsis;
+}
+.box .clear {
+  position: absolute;
+  right: 3px;
+  top: 30px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #8e3454;
+  background: transparent;
+  border: none;
+}
+.box small {
+  margin-top: 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.box small[data-phase='ok'] {
+  color: #22624b;
+}
+.box small[data-phase='bad'],
+.box small[data-phase='offline'] {
+  color: #9d1e43;
+}
