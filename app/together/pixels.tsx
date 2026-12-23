@@ -3,8 +3,8 @@ export const shirts = ['#f47595', '#efa948', '#6ab9d6', '#75c9a0', '#ac8fe2', '#
 export const hairColors = ['#422939', '#814330', '#d59b48', '#3b405b', '#a45782']
 export const skins = ['#ffe3bf', '#efb385', '#bd795b', '#864b3b']
 const ink = '#32192f'
-export function Pixel({ look, index, embrace = false, radio = false, speaking = false }: {
-  look?: Look; index: number; embrace?: boolean; radio?: boolean; speaking?: boolean
+export function Pixel({ look, index, radio = false, speaking = false }: {
+  look?: Look; index: number; radio?: boolean; speaking?: boolean
 }) {
   const l = look || basicLook(index),
     hair = hairColors[l.tint],
@@ -40,13 +40,6 @@ export function Pixel({ look, index, embrace = false, radio = false, speaking = 
           <path fill="#fff5df" d="M7 22h14v1H7Zm2 3h10v1H9Z" />
         ) : (
           <path fill="#fff6db" d="M12 22h1v1h2v-1h1v2h-1v1h-2v-1h-1Z" />
-        )}
-        {embrace && (
-          <>
-            <path d="M16 21h9v5h-9Z" />
-            <path fill={shirt} d="M16 22h6v3h-6z" />
-            <path fill={skin} d="M22 22h2v3h-2z" />
-          </>
         )}
       </g>
       <g className="yhead">

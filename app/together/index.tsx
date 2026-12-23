@@ -1,12 +1,13 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  HeartHandshake, X, Heart,
+  HeartHandshake, X,
 } from 'lucide-react'
 import { profiles, type State } from '../content'
 import { Sprite } from '../art'
 import { useMood } from './mood'
 import { Pixel } from './pixels'
+import { HugScene } from './cuddle'
 import { Notes, Closet, Cafe, Garden, Observatory, type Info } from './activities'
 import { titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
 import './together.css'
@@ -62,18 +63,6 @@ function Popup({ page, go, children }: { page: Page; go: Props['go']; children: 
         <div className="body">{children}</div>
       </article>
     </dialog>
-  )
-}
-function HugScene({ data }: { data: Snapshot }) {
-  return (
-    <div className="yembrace">
-      <Heart fill="#fa7195" color="#863452" strokeWidth={2.5} />
-      {profiles.map((p, i) => (
-        <div key={p}>
-          <Pixel look={data.looks[p]} index={i} embrace />
-        </div>
-      ))}
-    </div>
   )
 }
 function Hug({ data, me, act, nick }: Info) {
