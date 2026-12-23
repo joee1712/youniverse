@@ -40,6 +40,7 @@ export type Place = {
   lng: number
   stamp: string
   photo: number | null
+  mapImage?: string | null
 }
 export async function send(profile: string, action: string, params: object = {}) {
   const res = await fetch('/api/room', {

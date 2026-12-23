@@ -1,7 +1,9 @@
 import { useRef, useState, useEffect } from 'react'
-import { Plus, Minus, LocateFixed, MapPin, Heart } from 'lucide-react'
+import { Plus, Minus, LocateFixed, MapPin, Heart, ImagePlus } from 'lucide-react'
 import { Place, send } from './content'
 import { useWorld } from './model'
+import { prepareMapPhoto, saveMapPhoto } from './map-image'
+import styles from './map-photo.module.css'
 
 const empty: Place = { title: '', note: '', stamp: '', lat: 31, lng: 29, photo: null }
 const world = (lat: number, lng: number, z: number) => {
@@ -29,7 +31,13 @@ export function MemoryMap({
 }) {
   const { photos: pictures, pins: fixed } = useWorld()
   const coast = fixed[0] || empty
-  const picture = (n: number) => pictures.find((p) => p.file === n)?.src
+  const picture = (place: Place) =>
+    place.mapImage
+      ? '/api/map-photo?scope=' +
+        (place.id && place.id < 0 ? 'studio' : 'shared') +
+        '&id=' +
+        encodeURIComponent(place.mapImage)
+      : pictures.find((p) => p.file === place.photo)?.src
 
   const [pins, setPins] = useState<Place[]>([]),
     [selected, select] = useState<Place>(coast),
@@ -43,13 +51,50 @@ export function MemoryMap({
   const viewport = useRef<HTMLDivElement>(null),
     drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null)
   const [size, resize] = useState({ w: 0, h: 0 })
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [attachment, attach] = useState<Blob | null>(null)
+  const [thumbnail, show] = useState('')
+  const [preparing, prepare] = useState(false)
+  const [notice, report] = useState('')
+  const locked = pending || preparing
+  const image = draft && (attachment ? thumbnail : picture(draft))
+  useEffect(() => {
+    if (!attachment) {
+      show('')
+      return
+    }
+    const url = URL.createObjectURL(attachment)
+    show(url)
+    return () => URL.revokeObjectURL(url)
+  }, [attachment])
+  function clearFile() {
+    attach(null)
+    report('')
+  }
+  async function chooseImage(file: File) {
+    if (!draft || locked) return
+    report('')
+    prepare(true)
+    try {
+      const blob = await prepareMapPhoto(file)
+      attach(blob)
+      edit((current) => current && { ...current, photo: null, mapImage: null })
+    } catch (error) {
+      report(error instanceof Error ? error.message : 'Try another photo.')
+    } finally {
+      prepare(false)
+    }
+  }
   const db = async (action: string) => {
+    if (action !== 'places' && (locked || preview)) return
+    report('')
     setPending(true)
     fail('')
     try {
       if (manage) {
         if (action === 'save' && draft) {
-          const item = { ...draft, id: draft.id || -Date.now() }
+          const mapImage = attachment ? (await saveMapPhoto(attachment)).mapImage : draft.mapImage
+          const item = { ...draft, mapImage, id: draft.id || -Date.now() }
           manage([item, ...fixed.filter((p) => p.id !== item.id)])
           focus(item)
         }
@@ -60,18 +105,22 @@ export function MemoryMap({
         }
         return
       }
-      const result = (await send(
-        profile,
-        action,
-        action === 'save' ? { memory: draft, note: draft?.note } : { id: selected.id },
-      )) as { places: Place[] }
+      const result = (
+        action === 'save' && attachment && draft
+          ? await saveMapPhoto(attachment, { profile, action, memory: draft, note: draft.note })
+          : await send(
+              profile,
+              action,
+              action === 'save' ? { memory: draft, note: draft?.note } : { id: selected.id },
+            )
+      ) as { places: Place[] }
       setPins(result.places)
-      if (action === 'save') select(result.places.find((x: Place) => x.id === draft?.id) || result.places[0])
-      if (action === 'delete') focus(coast)
-      edit(null)
-      confirmDelete(false)
-    } catch {
-      fail('Couldn’t sync our pins. Please try again.')
+      if (action === 'save') focus(result.places.find((x) => x.id === draft?.id) || result.places[0])
+      if (action === 'delete') focus(fixed[0] || result.places[0] || empty)
+      if (action === 'places' && !fixed.length && result.places.length) focus(result.places[0])
+    } catch (error) {
+      if (action === 'save') report(error instanceof Error ? error.message : 'Could not save. Please retry.')
+      else fail('Couldn’t sync our pins. Please try again.')
     } finally {
       setPending(false)
     }
@@ -110,6 +159,7 @@ export function MemoryMap({
     }
   }
   const focus = (p: Place) => {
+    clearFile()
     select(p)
     move({ lat: p.lat, lng: p.lng })
     confirmDelete(false)
@@ -152,7 +202,7 @@ export function MemoryMap({
         onPointerCancel={() => (drag.current = null)}
         onPointerUp={(e) => {
           if (!drag.current) return
-          if (!drag.current.moved && draft) {
+          if (!drag.current.moved && draft && !locked) {
             const b = e.currentTarget.getBoundingClientRect()
             edit({ ...draft, ...location(left + e.clientX - b.left, top + e.clientY - b.top, z) })
           }
@@ -198,8 +248,9 @@ export function MemoryMap({
             ))}
             <button
               className="primary"
-              disabled={preview}
+              disabled={preview || locked}
               onClick={() => {
+                clearFile()
                 edit({ ...empty, ...center, stamp: '', photo: null, title: '', id: undefined, note: '' })
                 confirmDelete(false)
               }}
@@ -210,14 +261,14 @@ export function MemoryMap({
           </div>
           {selected.id && (
             <div className="memory">
-              {selected.photo && (
+              {picture(selected) && (
                 <img
                   alt={selected.title}
-                  src={picture(selected.photo)}
+                  src={picture(selected)}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none'
                   }}
-                  key={selected.photo}
+                  key={picture(selected)}
                 />
               )}
               <div>
@@ -249,7 +300,14 @@ export function MemoryMap({
                 </>
               ) : (
                 <>
-                  <button className="tab" onClick={() => edit(selected)}>
+                  <button
+                    className="tab"
+                    disabled={locked}
+                    onClick={() => {
+                      clearFile()
+                      edit(selected)
+                    }}
+                  >
                     Edit memory
                   </button>
                   <button className="tab" onClick={() => confirmDelete(true)}>
@@ -265,82 +323,140 @@ export function MemoryMap({
           className="stack"
           onSubmit={(e) => {
             e.preventDefault()
-            db('save')
+            if (draft.title.trim() && !locked) void db('save')
           }}
         >
-          <b>Tap the map to place the heart</b>
-          <input
-            aria-label="Place name"
-            placeholder="Place name"
-            required
-            maxLength={60}
-            value={draft.title}
-            onChange={(e) => edit({ ...draft, title: e.target.value })}
-          />
-          <div className="pair">
-            {(['lat', 'lng'] as const).map((k) => (
-              <label key={k}>
-                {k === 'lat' ? 'Latitude' : 'Longitude'}
+          <fieldset
+            className="stack"
+            style={{ width: '100%', minWidth: 0, margin: 0, padding: 0, border: 0 }}
+            disabled={locked}
+          >
+            <b>Tap the map to place the heart</b>
+            <input
+              aria-label="Place name"
+              placeholder="Place name"
+              required
+              maxLength={60}
+              value={draft.title}
+              onChange={(e) => edit({ ...draft, title: e.target.value })}
+            />
+            <div className="pair">
+              {(['lat', 'lng'] as const).map((k) => (
+                <label key={k}>
+                  {k === 'lat' ? 'Latitude' : 'Longitude'}
+                  <input
+                    key={draft[k]}
+                    required
+                    step="any"
+                    type="number"
+                    min={k === 'lat' ? -85 : -180}
+                    max={k === 'lat' ? 85 : 180}
+                    defaultValue={draft[k].toFixed(6)}
+                    onBlur={(e) => {
+                      if (e.target.validity.valid) {
+                        const point = { ...draft, [k]: Number(e.target.value) }
+                        edit(point)
+                        move({ lat: point.lat, lng: point.lng })
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <textarea
+              placeholder="What happened here?"
+              aria-label="Memory"
+              dir="auto"
+              maxLength={300}
+              value={draft.note}
+              onChange={(e) => edit({ ...draft, note: e.target.value })}
+            />
+            <div className={'pair ' + styles.pair}>
+              <label>
+                Date
                 <input
-                  key={draft[k]}
-                  required
-                  step="any"
-                  type="number"
-                  min={k === 'lat' ? -85 : -180}
-                  max={k === 'lat' ? 85 : 180}
-                  defaultValue={draft[k].toFixed(6)}
-                  onBlur={(e) => {
-                    if (e.target.validity.valid) {
-                      const point = { ...draft, [k]: Number(e.target.value) }
-                      edit(point)
-                      move({ lat: point.lat, lng: point.lng })
-                    }
-                  }}
+                  type="date"
+                  value={draft.stamp}
+                  onChange={(e) => edit({ ...draft, stamp: e.target.value })}
                 />
               </label>
-            ))}
-          </div>
-          <textarea
-            placeholder="What happened here?"
-            aria-label="Memory"
-            dir="auto"
-            maxLength={300}
-            value={draft.note}
-            onChange={(e) => edit({ ...draft, note: e.target.value })}
-          />
-          <div className="pair">
-            <label>
-              Date
+              <label>
+                From our album
+                <select
+                  value={attachment || draft.mapImage ? 'device' : draft.photo || ''}
+                  onChange={(e) => {
+                    clearFile()
+                    edit({ ...draft, photo: Number(e.target.value) || null, mapImage: null })
+                  }}
+                >
+                  <option value="">No photo</option>
+                  {(attachment || draft.mapImage) && (
+                    <option disabled value="device">
+                      Uploaded photo
+                    </option>
+                  )}
+                  {pictures.map((p, i) => (
+                    <option key={p.file} value={p.file}>
+                      {i + 1} · {p.caption}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className={styles.picker}>
+              {image && <img className={styles.preview} alt="Memory preview" src={image} />}
               <input
-                type="date"
-                value={draft.stamp}
-                onChange={(e) => edit({ ...draft, stamp: e.target.value })}
+                hidden
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                aria-label="Choose a photo from your device"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0]
+                  e.currentTarget.value = ''
+                  if (file) void chooseImage(file)
+                }}
               />
-            </label>
-            <label>
-              From our album
-              <select
-                value={draft.photo || ''}
-                onChange={(e) => edit({ ...draft, photo: Number(e.target.value) || null })}
+              <button type="button" className="secondary" onClick={() => fileInput.current?.click()}>
+                <ImagePlus size={18} />
+                {preparing ? 'Preparing…' : image ? 'Change photo' : 'Upload photo'}
+              </button>
+              {(attachment || draft.mapImage || draft.photo) && (
+                <button
+                  type="button"
+                  className="tab"
+                  onClick={() => {
+                    clearFile()
+                    edit({ ...draft, photo: null, mapImage: null })
+                  }}
+                >
+                  Remove photo
+                </button>
+              )}
+              <small>Uploads stay on this map. Your album stays the same.</small>
+            </div>
+            {notice && (
+              <small role="alert" style={{ color: '#9c2654' }}>
+                {notice}
+              </small>
+            )}
+            <div className="row">
+              <button className="primary" disabled={!draft.title.trim() || locked || preview}>
+                <MapPin size={18} />
+                {pending ? 'Saving…' : 'Save memory'}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  clearFile()
+                  edit(null)
+                }}
               >
-                <option value="">No photo</option>
-                {pictures.map((p, i) => (
-                  <option key={p.file} value={p.file}>
-                    {i + 1} · {p.caption}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="row">
-            <button className="primary" disabled={!draft.title.trim() || pending || preview}>
-              <MapPin size={18} />
-              Save memory
-            </button>
-            <button type="button" className="secondary" onClick={() => edit(null)}>
-              Cancel
-            </button>
-          </div>
+                Cancel
+              </button>
+            </div>
+          </fieldset>
         </form>
       )}
     </div>

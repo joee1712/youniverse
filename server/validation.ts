@@ -49,6 +49,7 @@ const schema = z.object({
         lat: z.number().min(-85).max(85),
         lng: z.number().min(-180).max(180),
         photo: z.number().int().positive().nullable(),
+        mapImage: z.string().uuid().nullable().optional(),
         stamp: z.string().max(10),
       }),
     )
