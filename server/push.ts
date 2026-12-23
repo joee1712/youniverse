@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import webpush, { type PushSubscription, type VapidKeys } from 'web-push'
 import { z } from 'zod'
+import { alertText, type PersonalAlert } from '../app/alert-text'
 import { Failure, read, supa, visible } from './store'
 
 // Only the server can read this row under the original Supabase setup.sql.
@@ -67,13 +68,13 @@ async function save(rev: number, doc: Registry) {
   if (error) throw new Failure('Push save failed', 503)
   return data.length > 0
 }
-async function deliver(device: Device, keys: VapidKeys, kind: string) {
+async function deliver(device: Device, keys: VapidKeys, kind: string, body?: string) {
   if (!subscription.safeParse(device.sub).success) return 'expired'
   try {
-    await webpush.sendNotification(device.sub, JSON.stringify({ kind }), {
+    await webpush.sendNotification(device.sub, JSON.stringify({ kind, body }), {
       vapidDetails: { ...keys, subject: device.origin + '/' },
       timeout: 5000,
-      TTL: kind === 'thursday' ? 10800 : 1800,
+      TTL: kind === 'walkie' ? 30 : kind === 'thursday' ? 10800 : 1800,
       urgency: 'high',
     })
     return 'sent'
@@ -168,7 +169,7 @@ export async function remind(day: string) {
   throw new Failure('Push registry busy.',503)
 }
 
-export async function notifyPartner(sender: Role, kind: 'letter' | 'hug' | 'bouquet') {
+export async function notifyPartner(sender: Role, kind: PersonalAlert) {
   const row = await load()
   if (!row?.doc.devices.length) return
   const { rev, doc } = row
@@ -187,6 +188,8 @@ export async function notifyPartner(sender: Role, kind: 'letter' | 'hug' | 'bouq
     )
     .gt('expires_at', new Date().toISOString())
   if (error || !data) return
+  const senderIndex = sender === 'admin' ? 0 : 1
+  const body = alertText(kind, senderIndex, world.names?.[senderIndex])
   const valid = new Set(data.map((item) => item.digest))
   const expired = new Set<Device>()
   await Promise.all(
@@ -197,7 +200,7 @@ export async function notifyPartner(sender: Role, kind: 'letter' | 'hug' | 'bouq
           expired.add(d)
           return
         }
-        const result = await deliver(d, doc.keys, kind)
+        const result = await deliver(d, doc.keys, kind, body)
         if (result === 'expired') expired.add(d)
         if (result === 'failed') console.warn('Web Push delivery failed')
       }),

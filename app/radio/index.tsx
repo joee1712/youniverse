@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react'
-import { Radio as Antenna, Heart, Music2, Search } from 'lucide-react'
+import { Heart, Music2, Search } from 'lucide-react'
 import { useWorld } from '../model'
 import { time } from '../play/shared'
 import { Deck } from './deck'
@@ -23,7 +23,8 @@ import {
 } from './shared'
 import './radio.css'
 type Row = { doc: Mix; rev: number; now: number }
-type Mode = 'Listen' | 'Talk' | 'Room'
+const musicTabs = ['Listen', 'Room'] as const
+type MusicTab = (typeof musicTabs)[number]
 function useMix(me: string, enabled: boolean) {
   const [mix, setMix] = useState(emptyMix),
     [error, warn] = useState(''),
@@ -387,36 +388,46 @@ export function RadioPanel({
   me: string
   other: string
   preview: boolean
-  initial: Mode
+  initial: MusicTab | 'Talk'
   looks?: import('../together/model').Snapshot['looks']
   quiet: () => void
   children: ReactNode
 }) {
   const world = useWorld(),
     config = world.radio ?? station
-  const [mode, setMode] = useState<Mode>(initial === 'Talk' && !config.voice ? 'Room' : initial)
-  const room = useMix(me, !preview && mode === 'Listen')
-  const tabs: Mode[] = ['Listen', ...(config.voice ? ['Talk' as const] : []), 'Room']
+  const talking = initial === 'Talk'
+  const [mode, setMode] = useState<MusicTab>(talking ? 'Listen' : initial)
+  const room = useMix(me, !preview && !talking && mode === 'Listen')
+  if (talking) {
+    return (
+      <div className="yr-root">
+        {!config.voice ? (
+          <small>Walkie-Talkie is off.</small>
+        ) : preview ? (
+          <small>Open the published room to connect both accounts.</small>
+        ) : (
+          <Walkie me={me} other={other} limit={config.seconds} looks={looks} />
+        )}
+      </div>
+    )
+  }
   return (
     <div className="yr-root">
-      {initial !== 'Talk' && (
-        <nav aria-label="Music and voice">
-          {tabs.map((k) => (
-            <button
-              key={k}
-              aria-pressed={mode === k}
-              onClick={() => {
-                if (k !== 'Room') quiet()
-                room.warn('')
-                setMode(k)
-              }}
-            >
-              {k === 'Talk' && <Antenna size={15} />}
-              {k}
-            </button>
-          ))}
-        </nav>
-      )}
+      <nav aria-label="Music">
+        {musicTabs.map((k) => (
+          <button
+            key={k}
+            aria-pressed={mode === k}
+            onClick={() => {
+              if (k === 'Listen') quiet()
+              room.warn('')
+              setMode(k)
+            }}
+          >
+            {k}
+          </button>
+        ))}
+      </nav>
       {mode === 'Room' ? (
         musicSource(world.music) === 'audio' ? (
           children
@@ -425,8 +436,6 @@ export function RadioPanel({
         )
       ) : preview ? (
         <small>Open the published room to connect both accounts.</small>
-      ) : mode === 'Talk' ? (
-        <Walkie me={me} other={other} limit={config.seconds} looks={looks} />
       ) : (
         <Listen room={room} me={me} other={other} />
       )}

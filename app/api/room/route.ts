@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { profiles } from '../../content'
+import { pendingCall } from '../../../server/walkie-alert'
 import { notifyPartner } from '../../../server/push'
 import { presence, intent, mark, change, snapshot, type Extended } from '../../../server/together'
 import { z } from 'zod'
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
           })
         }
       }
-      return reply({ now, users, posts: posts.slice(0, 40), life: snapshot(extra, profile, now) })
+      return reply({ now, users, ring: pendingCall(doc, profile, now), posts: posts.slice(0, 40), life: snapshot(extra, profile, now) })
     }
     await retirePhoto(added)
     return reply({ error: 'Try again' }, 409)

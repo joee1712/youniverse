@@ -17,6 +17,7 @@ import {
   Flower2,
 } from 'lucide-react'
 import { Sprite, Spark, Logo } from './art'
+import { alertText } from './alert-text'
 import { send, labels, profiles, type View, type State } from './content'
 import { Booth } from './booth'
 import { Album } from './books/album'
@@ -193,14 +194,11 @@ export default function Room({
           const letter = next.posts.find((p) => p.sender !== profile && !p.opened)
           if (letter && world.notify[profiles.indexOf(profile)] && letter.id > lastSeen.current) {
             lastSeen.current = letter.id
-            tell(
-              nick(letter.sender) +
-                (letter.kind === 'hug'
-                  ? ' sent you a hug!'
-                  : letter.kind === 'letter'
-                    ? ' misses you!'
-                    : ' sent you flowers!'),
-            )
+            // The hug has its own animated alert.
+            if (letter.kind !== 'hug') {
+              const kind = letter.kind === 'bouquet' ? 'bouquet' : 'letter'
+              tell(alertText(kind, profiles.indexOf(letter.sender), nick(letter.sender)))
+            }
           }
         }
         return true
@@ -305,6 +303,24 @@ export default function Room({
     fromOS.current = false
     setView('inbox')
   }, [])
+  const ring = (data as State & { ring?: number }).ring
+  const [dismissed, dismiss] = useState(0)
+  const ringing = !!ring && ring > dismissed && !!world.notify[profiles.indexOf(profile)] && world.radio?.voice !== false
+  useEffect(() => {
+    if (!ring) return
+    const id = window.setTimeout(() => dismiss(ring), Math.max(0, 30000 - (data.now - ring)))
+    return () => clearTimeout(id)
+  }, [ring, data.now])
+  const openTalk = useCallback(() => {
+    if (world.radio?.voice === false) return
+    explore(null)
+    fromOS.current = false
+    say('')
+    play(false)
+    setRadioTab('Talk')
+    setView('music')
+    if (ring) dismiss(ring)
+  }, [ring, world.radio?.voice])
   useMobileRoom(role, preview, openMail)
   useEffect(() => {
     if (preview) return
@@ -314,16 +330,23 @@ export default function Room({
       fromOS.current = false
       explore('box')
     }
-    const receive = (e: MessageEvent) => { if (e.data?.type === 'yh-open-box') openBox() }
+    const receive = (e: MessageEvent) => {
+      if (e.data?.type === 'yh-open-talk') openTalk()
+      else if (e.data?.type === 'yh-open-box') openBox()
+    }
     const url = new URL(location.href)
-    if (url.searchParams.get('box') === '1') {
+    if (url.searchParams.get('talk') === '1') {
+      url.searchParams.delete('talk')
+      history.replaceState(history.state, '', url)
+      openTalk()
+    } else if (url.searchParams.get('box') === '1') {
       url.searchParams.delete('box')
       history.replaceState(history.state, '', url)
       openBox()
     }
     navigator.serviceWorker?.addEventListener('message',receive)
     return () => navigator.serviceWorker?.removeEventListener('message',receive)
-  }, [preview])
+  }, [preview, openTalk])
   async function fit() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -485,12 +508,18 @@ export default function Room({
         )}
         <div className="controls">
           <Dock hug={() => explore('hug')} hearts={() => open('sync')} terms={() => explore('terms')}
-            talk={() => { open('music'); setRadioTab('Talk') }}
+            talk={openTalk}
             voice={world.radio?.voice !== false} here={online ? nick(other) : ''} />
         </div>
-        {toast && !view && !activity && (
+        {ringing && !view && !activity && (
+          <button className="toast" dir="ltr" onClick={openTalk}>
+            <span role="status">{alertText('walkie', profiles.indexOf(other), nick(other))}</span>
+          </button>
+        )}
+        {toast && !ringing && !view && !activity && (
           <button
             role="status"
+            dir="auto"
             className="toast"
             onClick={() => open(toast.startsWith('Two') ? 'sync' : 'inbox')}
           >

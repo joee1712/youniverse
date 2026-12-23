@@ -7,6 +7,8 @@ import { profiles, type State } from '../content'
 import { Sprite } from '../art'
 import { useMood } from './mood'
 import { Pixel } from './pixels'
+import { alertText } from '../alert-text'
+import { useWorld } from '../model'
 import { HugScene } from './cuddle'
 import { Notes, Closet, Cafe, Garden, Observatory, type Info } from './activities'
 import { titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
@@ -132,6 +134,8 @@ export default function Together({
     [hidden, hide] = useState(true),
     [stale, expire] = useState(true)
   const [hug, receive] = useState(0)
+  const alerts = useWorld().notify[profiles.indexOf(me)]
+  const partner = profiles.find(p => p !== me)!
   const seq = useRef(0),
     tab = useRef(''),
     lock = useRef(false)
@@ -178,7 +182,7 @@ export default function Together({
     return () => clearTimeout(id)
   }, [state.now])
   useEffect(() => {
-    if (!init || preview || hidden || page || otherPanel) return
+    if (!init || preview || hidden || page || otherPanel || !alerts) return
     const msg = state.posts.find((p) => p.sender !== me && p.kind === 'hug' && !p.opened)
     if (!msg) return
     const key = 'yh-hug-' + me
@@ -188,7 +192,7 @@ export default function Together({
     } catch {}
     receive(msg.id)
     if (!quiet) navigator.vibrate?.([75, 75, 125])
-  }, [state.posts, me, init, preview, quiet, hidden, page, otherPanel])
+  }, [state.posts, me, init, preview, quiet, hidden, page, otherPanel, alerts])
   useEffect(() => {
     if (hug) {
       const timer = setTimeout(() => receive(0), 4100)
@@ -253,7 +257,8 @@ export default function Together({
             go('hug')
           }}
         >
-          <HugScene data={data} />A hug from {nick(profiles.find((p) => p !== me)!)} ♥
+          <HugScene data={data} />
+          <span dir="ltr">{alertText('hug', profiles.indexOf(partner), nick(partner))}</span>
         </button>
       )}
       {page && (
