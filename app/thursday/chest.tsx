@@ -1,9 +1,9 @@
 import { useRef, type CSSProperties } from 'react'
-import { colors, type BoxView } from './types'
+import type { BoxView } from './types'
 
 function slips(papers: number[]) {
   // 5 columns in a staggered pile. More layers gradually rise above the velvet rim.
-  return papers.map((color,i) => {
+  return papers.map((_,i) => {
     const col = [2,0,4,1,3][i%5]
     const layer = Math.floor(i/5)
     const lift = 0.92 * layer / (1 + layer / 22)
@@ -11,7 +11,6 @@ function slips(papers: number[]) {
       '--sx': (13 + 14 * col + Math.sin(i*21) * 2) + '%',
       '--sy': (51.5 - lift - (i%3)*2 + Math.sin(i*5)*1.1) + '%',
       '--turn': (Math.cos(i*12.8 + 13)*27) + 'deg',
-      '--shade': colors[color],
       '--delay': (i%6)*-0.053 + 's',
     } as CSSProperties
     return <i style={style} key={i} />

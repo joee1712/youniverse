@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, Check, Smartphone, Shuffle, LockKeyhole, Undo2 } from 'lucide-react'
-import { colors, type BoxView, type Action } from './types'
+import type { BoxView, Action } from './types'
 import { Chest, TouchChest, shakeDetector } from './chest'
 import './thursday.css'
 export { RoomChest } from './chest'
@@ -51,7 +51,6 @@ export function useBox(me:string, enabled:boolean, open:boolean, room:boolean) {
   return { data:result?.person===me ? result.data : null, error, warn, send }
 }
 
-const choices=['Butter','Rose','Mint','Lilac','Sky']
 type Motion = typeof DeviceMotionEvent & {requestPermission?:()=>Promise<string>}
 export function ThursdayBox({ box, other, preview }: {
   box:ReturnType<typeof useBox>; other:string; preview:boolean
@@ -59,7 +58,6 @@ export function ThursdayBox({ box, other, preview }: {
   const {data,send,warn,error}=box
   const [write, compose]=useState(false)
   const [text, type]=useState('')
-  const [color, tint]=useState(0)
   const [motion, sense]=useState(false)
   const [tip, hint]=useState('')
   const [busy, work]=useState<''|'draw'|'add'|'done'>('')
@@ -124,13 +122,12 @@ export function ThursdayBox({ box, other, preview }: {
     lock.current=true
     work('add')
     addKey.current ||= crypto.randomUUID()
-    const ok=await send({action:'add',text:text.trim(),color,id:addKey.current})
+    const ok=await send({action:'add',text:text.trim(),color:0,id:addKey.current})
     if (!mounted.current) return
     if (ok) {
       addKey.current=''
       compose(false)
       type('')
-      tint((color+1)%colors.length)
       added(true)
       clearTimeout(timer.current)
       timer.current=window.setTimeout(()=>added(false),900)
@@ -154,7 +151,7 @@ export function ThursdayBox({ box, other, preview }: {
       <TouchChest canDraw={canDraw} draw={draw}>
         <Chest papers={data?.papers ?? []} shaking={picking} dropping={drop}/>
       </TouchChest>
-      {picking && <i className="tb-fly" style={{background:mine ? colors[mine.color] : '#ffe8af'}} aria-hidden>♥</i>}
+      {picking && <i className="tb-fly" aria-hidden>♥</i>}
     </div>
     {error && <button className="tb-alert" role="alert" onClick={()=>{warn('');void send({action:'peek'})}}>{error} · Retry</button>}
     {preview ? <p>Open the published room to add or draw a note.</p> : !data ?
@@ -162,12 +159,8 @@ export function ThursdayBox({ box, other, preview }: {
       <form onSubmit={e=>{e.preventDefault();void add()}}>
         <textarea dir="auto" autoFocus maxLength={280} required disabled={!!busy} aria-label="Write a note"
           value={text} onChange={e=>{type(e.target.value);addKey.current=''}}
-          placeholder="Write something for one of us to do…" style={{background:colors[color]}} />
-        <div className="tb-palette">{colors.map((c,i)=>
-          <button key={c} type="button" disabled={!!busy} aria-label={choices[i]} aria-pressed={color===i}
-            onClick={()=>{tint(i);addKey.current=''}}><span style={{background:c}}>{i===color && <Check size={15}/>}</span></button>)}
-          <small>{text.length}/280</small>
-        </div>
+          placeholder="Write something for one of us to do…" />
+        <small className="tb-length">{text.length}/280</small>
         <div className="tb-row">
           <button type="button" className="tb-link" disabled={!!busy} onClick={()=>compose(false)}>Back</button>
           <button className="tb-cta" disabled={!text.trim()||!!busy}>{busy==='add'?'Folding…':'Fold & add'}</button>
@@ -175,7 +168,7 @@ export function ThursdayBox({ box, other, preview }: {
       </form>
       : <>
         {picking ? <strong role="status">Mixing the notes…</strong> : mine ?
-          <div className={'tb-slip'+(fresh?' tb-new':'')} style={{background:colors[mine.color]}}>
+          <div className={'tb-slip'+(fresh?' tb-new':'')}>
             <small>YOUR THURSDAY NOTE</small>
             <p dir="auto">{mine.text}</p>
             <button className="tb-link" onClick={toggle} disabled={!!busy}>
