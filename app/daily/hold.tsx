@@ -28,7 +28,7 @@ export function Hold({
     [holding, show] = useState(false)
   const pressed = useRef<{ id: number; x: number; y: number } | null>(null)
   const fired = useRef(false),
-    busy = useRef(false),
+    sequence = useRef(0),
     timer = useRef(0),
     clear = useRef(0)
   function cancel() {
@@ -47,10 +47,12 @@ export function Hold({
       window.clearTimeout(timer.current)
       window.clearTimeout(clear.current)
       pressed.current = null
+      sequence.current++
     }
   }, [])
   function begin(id: number, x: number, y: number) {
-    if (busy.current || pressed.current) return
+    if (pressed.current) return
+    const gesture = ++sequence.current
     window.clearTimeout(clear.current)
     say('')
     fired.current = false
@@ -59,16 +61,17 @@ export function Hold({
     timer.current = window.setTimeout(async () => {
       if (!pressed.current) return
       fired.current = true
-      busy.current = true
       show(false)
       say('Sending…')
-      let ok = false
+      let result = 'Not confirmed'
       try {
-        ok = await send()
-      } catch {}
-      busy.current = false
-      say(ok ? 'Sent ♥' : 'Try again shortly')
-      clear.current = window.setTimeout(() => say(''), 1900)
+        if (await send()) result = 'Sent ♥'
+      } catch (error) {
+        if (error instanceof Error && error.message.length <= 20) result = error.message
+      }
+      if (sequence.current !== gesture) return
+      say(result)
+      clear.current = window.setTimeout(() => say(''), result === 'Sent ♥' ? 1900 : 3500)
     }, 750)
   }
   function release(id: number) {
@@ -114,7 +117,7 @@ export function Hold({
         }
       }}
       onClick={(e) => {
-        if (fired.current || busy.current) {
+        if (fired.current) {
           e.preventDefault()
           return
         }

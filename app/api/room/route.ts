@@ -25,6 +25,7 @@ const command = z.object({
     'delete',
   ]),
   repeat: z.boolean().optional(),
+  thoughtId: z.string().uuid().optional(),
   presence: presence.optional(),
   event: intent.optional(),
   note: z.string().trim().max(300).default(''),
@@ -108,8 +109,10 @@ export async function POST(req: Request) {
         }
         // A short tap must survive until the other device's next poll.
         // Older clients may still send release. The timestamp expires on its own.
-        if (action === 'thinking' && posts.some(p => p.kind === 'thinking' && p.sender === profile && now - p.sent < 8000))
-          return reply({ error: 'Give it a moment.' }, 429)
+        // Deduplicate retries of the same hold, even if two requests race the revision check.
+        const thoughtId = action === 'thinking' ? parsed.data.thoughtId : undefined
+        if (thoughtId && posts.some(p => p.kind === 'thinking' && p.sender === profile && p.thoughtId === thoughtId))
+          return reply({ saved: thoughtId })
         if (action === 'letter' || action === 'bouquet' || action === 'hug' || action === 'thinking')
           posts.unshift({
             id: Math.max(now, (posts[0]?.id || 0) + 1),
@@ -117,6 +120,7 @@ export async function POST(req: Request) {
             note: action === 'thinking' ? '' : note,
             sender: profile,
             kind: action,
+            ...(thoughtId ? { thoughtId } : {}),
             opened: null,
           })
         if (action === 'read')
@@ -131,6 +135,7 @@ export async function POST(req: Request) {
             }
           })
         }
+        if (thoughtId) return reply({ saved: thoughtId })
       }
       return reply({ now, users, ring: pendingCall(doc, profile, now), posts: posts.slice(0, 40), life: snapshot(extra, profile, now) })
     }

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Sprite, Spark, Logo } from './art'
 import { alertText } from './alert-text'
-import { send, labels, profiles, type View, type State } from './content'
+import { send, sendThought, labels, profiles, type View, type State } from './content'
 import { CameraBook } from './daily/camera'
 import { PetBook } from './daily/pet'
 import { newPet } from './daily/pet-model'
@@ -187,6 +187,7 @@ export default function Room({
   }, [])
   const update = useCallback(
     async (action: string, extra: object = {}) => {
+      if (!preview && action === 'thinking') return sendThought(profile)
       try {
         if (preview) return false
         const next = (await send(profile, action, extra)) as State
