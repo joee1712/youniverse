@@ -522,3 +522,56 @@
     animation: none;
   }
 }
+
+.lens {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  height: clamp(140px, 100dvh - 310px, 490px);
+  background: #331d37;
+  color: #fff0d5;
+  border: 3px solid #573150;
+  border-radius: 16px;
+}
+.lens video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: none;
+}
+.lens video[data-selfie='true'] {
+  transform: scaleX(-1);
+}
+.lens span {
+  position: relative;
+  padding: 20px;
+}
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 62px 1fr;
+  width: 100%;
+  align-items: center;
+  justify-items: center;
+}
+.controls button {
+  min-width: 46px;
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  color: #552b46;
+}
+.controls .shutter {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid #512640;
+  background: #cc4569;
+  color: #fff6dd;
+  box-shadow: inset 0 0 0 3px #ffebd3, 0 3px #512640;
+}
+.controls .shutter:active {
+  transform: scale(0.94);
+}

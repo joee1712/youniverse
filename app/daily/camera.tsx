@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Aperture, Camera, Check, Heart, Images, LockKeyhole, RefreshCw, Trash2, X } from 'lucide-react'
+import {
+  Aperture,
+  Camera,
+  SwitchCamera,
+  Check,
+  Heart,
+  Images,
+  LockKeyhole,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { Booth } from '../booth'
 import { profiles } from '../content'
 import { prepareMapPhoto } from '../map-image'
@@ -79,10 +90,10 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
   const [error, warn] = useState('')
   const [offline, fail] = useState(false)
   const [confirm, ask] = useState('')
-  const [preview, show] = useState<{ url: string; day: string; blob: Blob }>()
+  const [lens, openLens] = useState<Facing | null>(null)
+  const [preview, show] = useState<{ url: string; day: string; blob: Blob; facing?: Facing }>()
   const [retry, reload] = useState(0)
-  const capture = useRef<HTMLInputElement>(null),
-    gallery = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
   const locked = useRef(false)
   const mine = profiles.indexOf(profile),
     other = nick(profiles[1 - mine])
@@ -121,6 +132,7 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
     [preview],
   )
   useEffect(() => {
+    if (data?.own) openLens(null)
     if (data && preview && (data.today !== preview.day || data.own)) show(undefined)
   }, [data, preview])
   const alive = useRef(true)
@@ -169,6 +181,19 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
       </button>
     ) : (
       <p>Opening our camera…</p>
+    )
+  if (lens && !data.own)
+    return (
+      <DailyLens
+        key={lens}
+        facing={lens}
+        close={() => openLens(null)}
+        switchLens={() => openLens(lens === 'user' ? 'environment' : 'user')}
+        done={(blob) => {
+          show({ blob, day: data.today, url: URL.createObjectURL(blob), facing: lens })
+          openLens(null)
+        }}
+      />
     )
   const months = Array.from(new Set(data.days.map((d) => d.slice(0, 7))))
   const dates = data.days.filter((d) => d.startsWith(month))
@@ -287,17 +312,6 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
             <>
               <input
                 hidden
-                ref={capture}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => {
-                  void prepare(e.currentTarget.files?.[0])
-                  e.currentTarget.value = ''
-                }}
-              />
-              <input
-                hidden
                 ref={gallery}
                 type="file"
                 accept="image/*"
@@ -308,7 +322,14 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
               />
               {preview ? (
                 <div className={css.line}>
-                  <button className="tab" disabled={busy} onClick={() => show(undefined)}>
+                  <button
+                    className="tab"
+                    disabled={busy}
+                    onClick={() => {
+                      openLens(preview.facing ?? null)
+                      show(undefined)
+                    }}
+                  >
                     Retake
                   </button>
                   <button className="primary" disabled={busy} onClick={() => submit(preview.day, preview.blob)}>
@@ -317,7 +338,14 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
                 </div>
               ) : (
                 <div className={css.line}>
-                  <button className="primary" disabled={busy} onClick={() => capture.current?.click()}>
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => {
+                      warn('')
+                      openLens('user')
+                    }}
+                  >
                     <Camera size={16} /> Take photo
                   </button>
                   <button className="secondary" disabled={busy} onClick={() => gallery.current?.click()}>
@@ -352,6 +380,154 @@ function Daily({ profile, nick }: { profile: string; nick: (p: string) => string
           {error}
         </p>
       )}
+    </div>
+  )
+}
+
+type Facing = 'user' | 'environment'
+
+// The same flag drives both the live view and the exported pixels. Never mirror a
+// gallery file, which already contains the orientation chosen by its owner.
+async function captureFrame(video: HTMLVideoElement, selfie: boolean) {
+  const w = video.videoWidth,
+    h = video.videoHeight
+  if (!w || !h || video.readyState < 2) throw Error('No frame')
+  const canvas = document.createElement('canvas')
+  try {
+    const ratio = Math.min(1, 1800 / Math.max(w, h))
+    canvas.width = Math.max(1, Math.round(w * ratio))
+    canvas.height = Math.max(1, Math.round(h * ratio))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw Error('No canvas')
+    if (selfie) ctx.setTransform(-1, 0, 0, 1, canvas.width, 0)
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.9, 0.8, 0.65, 0.5]) {
+      const file = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+      if (file?.size && file.size <= 2 * 1024 * 1024) return file
+    }
+    throw Error('Photo too large')
+  } finally {
+    canvas.width = canvas.height = 0
+  }
+}
+
+function DailyLens({
+  facing,
+  switchLens,
+  close,
+  done,
+}: {
+  facing: Facing
+  switchLens: () => void
+  close: () => void
+  done: (blob: Blob) => void
+}) {
+  const video = useRef<HTMLVideoElement>(null)
+  const active = useRef(false)
+  const [selfie, mirror] = useState(facing === 'user')
+  const [state, change] = useState<'starting' | 'ready' | 'saving' | 'failed'>('starting')
+  const [error, warn] = useState('')
+  useEffect(() => {
+    const el = video.current!
+    let cancelled = false
+    let stream: MediaStream | undefined
+    active.current = true
+    function stop() {
+      stream?.getTracks().forEach((t) => t.stop())
+      if (stream && el.srcObject === stream) el.srcObject = null
+    }
+    function fail() {
+      if (cancelled) return
+      cancelled = true
+      active.current = false
+      stop()
+      change('failed')
+    }
+    function hide() {
+      if (document.hidden) fail()
+    }
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+          audio: false,
+        })
+        if (cancelled) {
+          stop()
+          return
+        }
+        const track = stream.getVideoTracks()[0]
+        const side = track.getSettings?.().facingMode || facing
+        mirror(side === 'user')
+        track.addEventListener('ended', fail, { once: true })
+        el.muted = true
+        el.srcObject = stream
+        await el.play()
+        if (!cancelled) change('ready')
+      } catch {
+        fail()
+      }
+    }
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', fail)
+    void start()
+    return () => {
+      cancelled = true
+      active.current = false
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', fail)
+      stop()
+    }
+  }, [facing])
+  async function shoot() {
+    if (state !== 'ready' || !video.current) return
+    warn('')
+    change('saving')
+    try {
+      const blob = await captureFrame(video.current, selfie)
+      if (active.current) done(blob)
+    } catch {
+      if (active.current) {
+        warn('Couldn’t capture the photo. Tap the shutter again.')
+        change('ready')
+      }
+    }
+  }
+  return (
+    <div className={css.col}>
+      <div className={css.lens}>
+        <video
+          ref={video}
+          muted
+          playsInline
+          autoPlay
+          disablePictureInPicture
+          aria-label="Daily Snap camera"
+          data-selfie={selfie}
+        />
+        {state === 'starting' && <span role="status">Opening camera…</span>}
+        {state === 'failed' && (
+          <span role="alert">Camera unavailable. Allow camera access or go back and choose a photo.</span>
+        )}
+      </div>
+      <div className={css.controls}>
+        <button type="button" className="under" onClick={close}>
+          Back
+        </button>
+        <button
+          type="button"
+          className={css.shutter}
+          aria-label="Capture snap"
+          disabled={state !== 'ready'}
+          onClick={shoot}
+        >
+          <Camera size={25} />
+        </button>
+        <button type="button" aria-label="Switch camera" disabled={state === 'saving'} onClick={switchLens}>
+          <SwitchCamera size={24} />
+        </button>
+      </div>
+      {error && <small role="alert">{error}</small>}
     </div>
   )
 }
