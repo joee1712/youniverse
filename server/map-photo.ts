@@ -5,7 +5,7 @@ import { Failure, local, root, supa } from './store'
 
 const bucket = 'yh-private'
 const maxBytes = 2 * 1024 * 1024
-type Scope = 'shared' | 'studio'
+type Scope = 'shared' | 'studio' | 'snaps'
 const key = (scope: Scope, id: string) => 'map/' + scope + '/' + id + '.jpg'
 
 export async function photoForm(req: Request) {
@@ -54,10 +54,10 @@ export async function getPhoto(scope: Scope, id: string) {
 }
 
 // Only shared photos are unique to one memory. Studio photos may still be in an unpublished draft.
-export async function retirePhoto(id?: string | null) {
+export async function retirePhoto(id?: string | null, scope: Scope = 'shared') {
   if (!id || !/^[a-f0-9-]{36}$/.test(id)) return
   try {
-    const path = key('shared', id)
+    const path = key(scope, id)
     if (local) await unlink(join(root, path))
     else {
       const { error } = await supa().storage.from(bucket).remove([path])

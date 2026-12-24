@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Failure } from './store'
+import { currentPet, prices } from '../app/daily/pet-model'
 import { profiles } from '../app/content'
 import {
   type Life,
@@ -18,6 +19,10 @@ const txt = (n: number) => z.string().trim().min(1).max(n)
 const id = z.number().int().positive()
 export const presence = z.object({ tab: z.string().uuid(), seq: id, active: z.boolean() })
 export const intent = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('petName'), name: txt(24) }),
+  z.object({ kind: z.literal('care'), action: z.enum(['feed','water','play']) }),
+  z.object({ kind: z.literal('collar'), choice: int(3) }),
+  z.object({ kind: z.literal('toy'), choice: int(2) }),
   z.object({
     kind: z.literal('look'),
     look: z.object({
@@ -69,6 +74,7 @@ export function snapshot(doc: Extended, profile: string, now: number): Snapshot 
   const hidden = round && !profiles.every((p) => !!round.answers[p])
   return {
     ...l,
+    pet: currentPet(l.pet, now),
     here,
     today: dayInCairo(now),
     round: hidden
@@ -91,6 +97,39 @@ export function change(doc: Extended, profile: string, event: z.infer<typeof int
     (r?.id || 0) + 1,
   )
   switch (event.kind) {
+    case 'care':
+    case 'petName':
+    case 'collar':
+    case 'toy': {
+      const p = currentPet(l.pet, now)
+      if (event.kind === 'petName') p.name = event.name
+      if (event.kind === 'collar') p.accessory = event.choice
+      if (event.kind === 'toy') {
+        if (!p.owned.includes(event.choice)) {
+          const price = prices[event.choice]
+          check(p.hearts >= price, 'Earn more hearts first.')
+          p.hearts -= price
+          p.owned.push(event.choice)
+        }
+        p.toy = event.choice
+      }
+      if (event.kind === 'care') {
+        if (p.rewardDay !== today) {
+          p.rewardDay = today
+          p.earned = []
+        }
+        const key = profile + ':' + event.action
+        if (!p.earned.includes(key)) {
+          p.earned.push(key)
+          p.hearts++
+        }
+        const meter = event.action === 'feed' ? 'food' : event.action === 'water' ? 'water' : 'joy'
+        p[meter] = Math.min(100, p[meter] + 35)
+        p.last = { by: profile, at: now, action: event.action }
+      }
+      l.pet = p
+      break
+    }
     case 'look':
       l.looks[profile] = event.look
       break

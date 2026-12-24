@@ -1,4 +1,4 @@
-export type PersonalAlert = 'letter' | 'hug' | 'bouquet' | 'walkie'
+export type PersonalAlert = 'letter' | 'hug' | 'bouquet' | 'walkie' | 'thinking'
 
 // Keep private notes off the lock screen. Use the profile name for non-Latin nicknames.
 export function alertText(kind: PersonalAlert, senderIndex: number, displayName?: string) {
@@ -12,6 +12,7 @@ export function alertText(kind: PersonalAlert, senderIndex: number, displayName?
       ? nickname
       : profile
   const action = {
+    thinking: 'is thinking about you right now ❤️',
     hug: 'hugged you 🤗',
     letter: 'misses you ❤️',
     bouquet: 'sent you flowers 🌷',

@@ -245,7 +245,7 @@ function Alerts({ role, allowed }: { role: string; allowed: boolean }) {
       </div>
       <small>
         {allowed
-          ? 'Messages, hugs, flowers, walkie-talkie calls and Thursday reminders. Alerts show the sender’s name, not your notes.'
+          ? 'Messages, hugs, thoughts, flowers, walkie-talkie calls and Thursday reminders. Alerts show the sender’s name, not your notes.'
           : 'Message alerts are paused in the dashboard.'}
       </small>
       {enabled && (

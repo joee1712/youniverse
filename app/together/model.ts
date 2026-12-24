@@ -27,6 +27,7 @@ export type Plant = {
 }
 export type Round = { id: number; by: string; question: string; answers: Record<string, string> }
 export type Life = {
+  pet?: import('../daily/pet-model').Pet
   notes: Note[]
   stars: Star[]
   plots: Plant[]

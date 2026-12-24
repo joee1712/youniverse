@@ -1,6 +1,6 @@
 export const profiles = ['Youssef', 'Maloka']
 export const labels = {
-  camera: 'Photo Booth',
+  camera: 'Camera',
   miss: 'I Miss You',
   sync: 'Two Hearts',
   map: 'Our Map',
@@ -13,7 +13,7 @@ export const labels = {
   journal: 'Our Notebook',
   letters: 'Open When',
   movie: 'Our Cinema',
-  cat: 'Pet the cat',
+  cat: 'Our Pet',
   town: 'Our Little City',
   home: 'Our Little Room',
   water: 'Make a wish',

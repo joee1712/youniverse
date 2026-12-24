@@ -13,6 +13,7 @@ const command = z.object({
     'depart',
     'together',
     'hug',
+    'thinking',
     'poll',
     'pulse',
     'release',
@@ -107,11 +108,13 @@ export async function POST(req: Request) {
         }
         // A short tap must survive until the other device's next poll.
         // Older clients may still send release. The timestamp expires on its own.
-        if (action === 'letter' || action === 'bouquet' || action === 'hug')
+        if (action === 'thinking' && posts.some(p => p.kind === 'thinking' && p.sender === profile && now - p.sent < 8000))
+          return reply({ error: 'Give it a moment.' }, 429)
+        if (action === 'letter' || action === 'bouquet' || action === 'hug' || action === 'thinking')
           posts.unshift({
             id: Math.max(now, (posts[0]?.id || 0) + 1),
             sent: now,
-            note,
+            note: action === 'thinking' ? '' : note,
             sender: profile,
             kind: action,
             opened: null,
@@ -119,7 +122,7 @@ export async function POST(req: Request) {
         if (action === 'read')
           for (const p of posts) if (!p.opened && p.sender !== profile && p.id <= (id || 0)) p.opened = now
         if (!(await commit('activity', rev, { ...doc, users, posts }))) continue
-        if (role !== 'local' && (action === 'letter' || action === 'hug' || action === 'bouquet')) {
+        if (role !== 'local' && (action === 'letter' || action === 'hug' || action === 'bouquet' || action === 'thinking')) {
           after(async () => {
             try {
               await notifyPartner(role, action)

@@ -9,6 +9,7 @@ import { useMood } from './mood'
 import { Pixel } from './pixels'
 import { alertText } from '../alert-text'
 import { useWorld } from '../model'
+import { Hearts, Hold } from '../daily/hold'
 import { HugScene } from './cuddle'
 import { Notes, Closet, Cafe, Garden, Observatory, type Info } from './activities'
 import { titles, roomTTL, emptyLife, type Snapshot, type Page, type Intent } from './model'
@@ -136,6 +137,8 @@ export default function Together({
   const [hug, receive] = useState(0)
   const alerts = useWorld().notify[profiles.indexOf(me)]
   const partner = profiles.find(p => p !== me)!
+  const thought = state.posts.find(p => p.sender === partner && p.kind === 'thinking' && !p.opened)
+  const glowing = alerts && thought && state.now - thought.sent < 7000
   const seq = useRef(0),
     tab = useRef(''),
     lock = useRef(false)
@@ -234,15 +237,19 @@ export default function Together({
                 (p, i) =>
                   data.here.includes(p) &&
                   data.looks[p]?.visible !== false && (
-                    <button
-                      className={'yguest seat' + i}
-                      key={p}
-                      aria-label={p === me ? 'Our Wardrobe' : 'Virtual Hug'}
-                      onClick={() => go(p === me ? 'closet' : 'hug')}
-                    >
-                      <span dir="auto">{nick(p)}</span>
-                      <Pixel index={i} look={data.looks[p]} radio={voice} />
-                    </button>
+                    (p === me ? (
+                      <button key={p} className={'yguest seat' + i} aria-label="Our Wardrobe" onClick={() => go('closet')}>
+                        <span dir="auto">{nick(p)}</span>
+                        <Pixel index={i} look={data.looks[p]} radio={voice} />
+                        {glowing && <Hearts key={thought.id} />}
+                      </button>
+                    ) : (
+                      <Hold key={p} className={'yguest seat' + i} label={'Tap to hug ' + nick(p) + ' or hold to send Thinking of You'}
+                        tap={() => go('hug')} send={() => update('thinking')}>
+                        <span dir="auto">{nick(p)}</span>
+                        <Pixel index={i} look={data.looks[p]} radio={voice} />
+                      </Hold>
+                    ))
                   ),
               )}
           </>

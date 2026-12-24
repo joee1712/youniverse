@@ -28,6 +28,7 @@ self.addEventListener('push', (event) => {
   const fallback = {
     thursday: 'It’s Thursday! Open our box and draw a note 💛',
     test: 'Notifications are on ❤️',
+    thinking: 'Someone is thinking about you ❤️',
     hug: 'You got a hug 🤗',
     bouquet: 'You received flowers 🌷',
     letter: 'Someone misses you ❤️',

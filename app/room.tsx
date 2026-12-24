@@ -19,7 +19,10 @@ import {
 import { Sprite, Spark, Logo } from './art'
 import { alertText } from './alert-text'
 import { send, labels, profiles, type View, type State } from './content'
-import { Booth } from './booth'
+import { CameraBook } from './daily/camera'
+import { PetBook } from './daily/pet'
+import { newPet } from './daily/pet-model'
+import { Hold } from './daily/hold'
 import { Album } from './books/album'
 import { Journal } from './books/journal'
 import { Cinema, Letters, Laptop, MusicButton, Wish } from './extras'
@@ -148,6 +151,7 @@ export default function Room({
     [vol, volume] = useState(0.48),
     [songOk, allow] = useState(true),
     [fullscreen, full] = useState(false)
+  const life = (data as State & {life?: import('./together/model').Snapshot}).life
   const catBed = room.find(([key]) => key === 'cat')
   const audio = useRef<HTMLAudioElement>(null),
     toastTimer = useRef(0),
@@ -196,14 +200,14 @@ export default function Room({
             lastSeen.current = letter.id
             // The hug has its own animated alert.
             if (letter.kind !== 'hug') {
-              const kind = letter.kind === 'bouquet' ? 'bouquet' : 'letter'
+              const kind = letter.kind === 'thinking' ? 'thinking' : letter.kind === 'bouquet' ? 'bouquet' : 'letter'
               tell(alertText(kind, profiles.indexOf(letter.sender), nick(letter.sender)))
             }
           }
         }
         return true
       } catch {
-        if (action !== 'together' && action !== 'hug' && liveProfile.current === profile) setError(true)
+        if (action !== 'together' && action !== 'hug' && action !== 'thinking' && liveProfile.current === profile) setError(true)
         return false
       }
     },
@@ -278,7 +282,6 @@ export default function Room({
       fromOS.current = false
       return
     }
-    if (id === 'cat') return
     fromOS.current = view === 'os'
     setView(id)
   }
@@ -432,6 +435,7 @@ export default function Room({
         </div>
         {!town && catBed && (
           <Kitten bed={[catBed[1], catBed[2], catBed[3], catBed[4]]}
+            open={() => open('cat')} name={life?.pet?.name ?? ''} accessory={life?.pet?.accessory ?? 0}
             roam={roam && !quiet} sound={meows} paused={!!view || !!activity}
             fail={() => tell('Could not play the meow.')} />
         )}
@@ -553,7 +557,13 @@ export default function Room({
             {view === 'guest' && (
               <div className="stack">
                 <div className="profiles">
-                  {profiles.map((name) => (
+                  {profiles.map((name) => name !== profile && !preview ? (
+                    <Hold key={name} className="" label={'Hold to send Thinking of You to ' + nick(name)}
+                      tap={() => {if (sandbox) pick(name)}} send={() => update('thinking')}>
+                      <Sprite name={name} />
+                      {nick(name)}
+                    </Hold>
+                  ) : (
                     <button
                       className={name === profile ? 'chosen' : ''}
                       disabled={!sandbox && name !== fixed}
@@ -575,6 +585,7 @@ export default function Room({
                 >
                   Our Wardrobe
                 </button>
+                {!preview && <small>Hold {nick(other)}’s profile to send “Thinking of You” ♥</small>}
                 <p>
                   {sandbox
                     ? 'Choose who you’re playing as on this device.'
@@ -642,7 +653,7 @@ export default function Room({
                     <div key={p.id} className={'post ' + (p.sender === profile ? 'outgoing' : '')}>
                       <b>
                         {p.sender === profile ? 'You' : nick(p.sender)} ·{' '}
-                        {p.kind === 'hug'
+                        {p.kind === 'thinking' ? 'Thinking of you ♥' : p.kind === 'hug'
                           ? 'Virtual hug ♥'
                           : p.kind === 'letter'
                             ? 'I miss you ♥'
@@ -771,7 +782,11 @@ export default function Room({
                 </button>
               </div>
             )}
-            {view === 'camera' && <Booth />}
+            {view === 'camera' && <CameraBook profile={profile} nick={nick} preview={preview} />}
+            {view === 'cat' && (
+              <PetBook pet={life?.pet ?? newPet(data.now)} today={life?.today ?? ''} me={profile} nick={nick}
+                preview={preview} send={event => update('together', {event})} />
+            )}
             {view === 'map' && <MemoryMap profile={profile} preview={preview} />}
             {view === 'album' && <Album profile={profile} preview={preview} map={() => open('map')} />}
             {view === 'journal' && <Journal key={profile} profile={profile} preview={preview} />}
